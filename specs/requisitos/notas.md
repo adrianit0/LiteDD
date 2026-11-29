@@ -32,7 +32,7 @@ Una nota tiene tipo (Markdown, SQL, HTTP, XML MyBatis, pizarra o workflow), tít
 
 | ID | Requisito |
 |---|---|
-| N-20 | Barra de formato sobre el editor: negrita, cursiva, tachado, código en línea, títulos 1 a 3, lista, lista numerada, lista de tareas, cita, bloque de código, enlace, enlace a nota, imagen, pizarra (B-40), tabla y línea horizontal. |
+| N-20 | Barra de formato sobre el editor: negrita, cursiva, tachado, código en línea, títulos 1 a 3, lista, lista numerada, lista de tareas, cita, bloque de código, enlace, enlace a nota, ticket de Jira (N-103), imagen, pizarra (B-40), tabla y línea horizontal. |
 | N-21 | Cada botón envuelve la selección o inserta una plantilla en el cursor. Si el formato ya está aplicado, lo quita. |
 | N-22 | Atajos: Ctrl+B negrita, Ctrl+I cursiva. Tabulador sangra listas; Intro continúa la lista. |
 
@@ -117,3 +117,4 @@ Una nota tiene tipo (Markdown, SQL, HTTP, XML MyBatis, pizarra o workflow), tít
 | N-99 | El filtro «Solo importantes» de la búsqueda del panel deja solo las notas importantes vigentes y se combina con los demás (N-72). |
 | N-101 | Un enlace `cajonsastre://…` en una nota Markdown, como `[PA-7](cajonsastre://jira/ticket/PA-7)` o `<cajonsastre://jira/ticket/PA-7>`, se ve en consulta como enlace, con la dirección en el título emergente, y con clic o clic central abre Cajón de sastre en lo que pide el enlace (N-32). Es el único esquema de aplicación que se admite (ADR-0054). |
 | N-102 | Un `cajonsastre://…` escrito tal cual en el texto también es un enlace, como los autoenlaces web (N-30). Termina en el primer espacio, comilla, `<` o `>`, sin los signos `.`, `,`, `;`, `:`, `!`, `?`, `)` y `]` del final. Dentro de código no es enlace (ADR-0054). |
+| N-103 | El botón «Ticket de Jira» de la barra de formato convierte la clave seleccionada, como `PA-7`, en `[PA-7](cajonsastre://jira/ticket/PA-7)` (N-101). Sin selección, usa la clave en la que está el cursor. Los espacios de los extremos de la selección se quedan fuera del enlace. Con el enlace entero seleccionado, lo quita y deja la clave (N-21). Si el texto no es una clave (empieza por letra, sigue con letras, cifras o `_`, un guion y cifras), no cambia nada (ADR-0055). |

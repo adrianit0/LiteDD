@@ -19,6 +19,7 @@ export type FormatAction =
   | 'codeBlock'
   | 'link'
   | 'noteLink'
+  | 'jira'
   | 'image'
   | 'board'
   | 'table'
@@ -64,6 +65,8 @@ export function applyFormat(state: EditorState, action: FormatAction): Transacti
       return toggleLink(state, '', 'url');
     case 'noteLink':
       return toggleLink(state, '', 'litedd://note/');
+    case 'jira':
+      return toggleJira(state);
     case 'image':
       return toggleLink(state, '!', 'url');
     case 'table':
@@ -239,6 +242,39 @@ function toggleLink(state: EditorState, bang: string, urlPlaceholder: string): T
     changes: { from, to, insert },
     selection: EditorSelection.range(urlStart, urlStart + urlPlaceholder.length),
   };
+}
+
+const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
+const JIRA_LINK = /^\[([A-Za-z][A-Za-z0-9_]*-\d+)\]\(cajonsastre:\/\/jira\/ticket\/\1\)$/;
+const KEY_CHAR = /[A-Za-z0-9_-]/;
+
+/**
+ * N-103: convierte la clave seleccionada (o la del cursor) en `[PA-7](cajonsastre://jira/ticket/PA-7)`
+ * y quita el enlace si está seleccionado entero (ADR-0055). Si no hay clave, no cambia nada.
+ */
+function toggleJira(state: EditorState): TransactionSpec {
+  let { from, to } = state.selection.main;
+  const selectedText = state.sliceDoc(from, to);
+  const link = JIRA_LINK.exec(selectedText);
+  if (link) {
+    return {
+      changes: { from, to, insert: link[1] },
+      selection: EditorSelection.range(from, from + link[1].length),
+    };
+  }
+  if (from === to) {
+    const line = state.doc.lineAt(from);
+    while (from > line.from && KEY_CHAR.test(state.sliceDoc(from - 1, from))) from--;
+    while (to < line.to && KEY_CHAR.test(state.sliceDoc(to, to + 1))) to++;
+  } else {
+    const text = state.sliceDoc(from, to);
+    from += text.length - text.trimStart().length;
+    to -= text.length - text.trimEnd().length;
+  }
+  const key = state.sliceDoc(from, to);
+  if (!JIRA_KEY.test(key)) return {};
+  const insert = `[${key}](cajonsastre://jira/ticket/${key})`;
+  return { changes: { from, to, insert }, selection: EditorSelection.cursor(from + insert.length) };
 }
 
 /** Inserta un bloque en su propia línea, separado por líneas en blanco. */

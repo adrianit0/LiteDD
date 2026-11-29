@@ -154,9 +154,10 @@ describe('App', () => {
     expect(input.value).toBe('Sin título');
     expect(document.activeElement).toBe(input);
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Sin título'.length]);
-    // N-20, B-40: en edición aparece la barra de formato con todos sus botones, también «Pizarra».
-    expect(screen.getByRole('toolbar', { name: 'Formato' }).querySelectorAll('button')).toHaveLength(18);
+    // N-20, B-40, N-103: en edición aparece la barra de formato con todos sus botones, también «Pizarra» y «Ticket de Jira».
+    expect(screen.getByRole('toolbar', { name: 'Formato' }).querySelectorAll('button')).toHaveLength(19);
     expect(screen.getByRole('button', { name: 'Pizarra' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ticket de Jira' })).toBeTruthy();
   });
 
   it('N-05 Alt+Mayús+N crea una nota SQL', async () => {

@@ -92,6 +92,35 @@ describe('N-20 N-21 barra de formato', () => {
     expect(run(stateOf('|'), 'image').doc.toString()).toBe('![descripción](url)');
   });
 
+  it('N-103 ticket de Jira convierte la clave seleccionada en enlace a Cajón de sastre', () => {
+    const on = run(stateOf('ver [PA-7] hoy'), 'jira');
+    expect(on.doc.toString()).toBe('ver [PA-7](cajonsastre://jira/ticket/PA-7) hoy');
+    expect(on.selection.main.empty).toBe(true);
+    expect(on.selection.main.head).toBe('ver [PA-7](cajonsastre://jira/ticket/PA-7)'.length);
+  });
+
+  it('N-103 ticket de Jira deja fuera los espacios de los extremos de la selección', () => {
+    expect(run(stateOf('a[ ABC2_X-120 ]b'), 'jira').doc.toString()).toBe('a [ABC2_X-120](cajonsastre://jira/ticket/ABC2_X-120) b');
+  });
+
+  it('N-103 ticket de Jira sin selección usa la clave del cursor', () => {
+    expect(run(stateOf('ver PA|-7, luego'), 'jira').doc.toString()).toBe('ver [PA-7](cajonsastre://jira/ticket/PA-7), luego');
+    expect(run(stateOf('(PA-7|)'), 'jira').doc.toString()).toBe('([PA-7](cajonsastre://jira/ticket/PA-7))');
+  });
+
+  it('N-103 ticket de Jira quita el enlace si está seleccionado entero', () => {
+    const on = run(stateOf('[PA-7]'), 'jira');
+    const all = EditorState.create({ doc: on.doc.toString(), selection: EditorSelection.range(0, on.doc.length) });
+    const off = run(all, 'jira');
+    expect(off.doc.toString()).toBe('PA-7');
+    expect(selected(off)).toBe('PA-7');
+  });
+
+  it.each(['ver [PA 7] hoy', '[7-PA]', '[PA-]', '[PA-7 y PA-8]', 'sin cla|ve'])('N-103 ticket de Jira no cambia nada si no hay clave: %s', (marked) => {
+    const state = stateOf(marked);
+    expect(run(state, 'jira').doc.toString()).toBe(state.doc.toString());
+  });
+
   it('tabla y línea horizontal se insertan en su propio bloque', () => {
     expect(run(stateOf('párrafo|'), 'table').doc.toString()).toBe(
       'párrafo\n\n| Columna 1 | Columna 2 |\n| --- | --- |\n|  |  |\n',

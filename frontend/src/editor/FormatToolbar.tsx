@@ -23,6 +23,7 @@ export const FORMAT_BUTTONS: Button[] = [
   { action: 'codeBlock', label: 'Bloque de código', text: '{ }' },
   { action: 'link', label: 'Enlace', text: '🔗' },
   { action: 'noteLink', label: 'Enlace a nota', text: '[[ ]]' },
+  { action: 'jira', label: 'Ticket de Jira', text: 'Jira' },
   { action: 'image', label: 'Imagen', text: '🖼' },
   { action: 'board', label: 'Pizarra', text: '![[ ]]' },
   { action: 'table', label: 'Tabla', text: '▦' },
