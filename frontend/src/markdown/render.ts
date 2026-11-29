@@ -59,6 +59,18 @@ function codeBlock(code: string, lang: string): string {
 const defaultValidateLink = md.validateLink.bind(md);
 md.validateLink = (url: string) => url.startsWith(NOTE_LINK) || url.startsWith(ATTACHMENT_PREFIX) || defaultValidateLink(url);
 
+/** N-101, ADR-0054: el único esquema de aplicación que se abre desde una nota, sin distinguir mayúsculas. */
+const APP_LINK = /^cajonsastre:\/\//i;
+/** N-102: tras «cajonsastre:», hasta un espacio, comilla o <>, sin la puntuación final, como los autoenlaces web. */
+const APP_LINK_TAIL = /^\/\/[^\s<>"'`]*/;
+const TRAILING_PUNCTUATION = /[.,;:!?)\]]+$/;
+md.linkify.add('cajonsastre:', {
+  validate: (text: string, pos: number) => {
+    const tail = APP_LINK_TAIL.exec(text.slice(pos))?.[0] ?? '';
+    return tail.replace(TRAILING_PUNCTUATION, '').length;
+  },
+});
+
 // N-30: los bloques mermaid quedan como texto para dibujarlos después, con carga diferida.
 md.renderer.rules.fence = (tokens, idx) => {
   const t = tokens[idx];
@@ -138,6 +150,12 @@ function resolveLinks(children: Token[], options: RenderOptions) {
         c.attrJoin('class', 'broken');
         c.attrSet('title', 'La nota no existe o está en la papelera');
       }
+    } else if (APP_LINK.test(href)) {
+      // N-101: DOMPurify no admite el esquema; la dirección queda en data-app-link y en el título emergente.
+      c.attrSet('href', '#');
+      c.attrSet('data-app-link', href);
+      c.attrSet('title', href);
+      c.attrJoin('class', 'app-link');
     }
   }
 }
@@ -166,6 +184,6 @@ function resolveBoard(image: Token, id: string, options: RenderOptions) {
 
 export function renderMarkdown(source: string, options: RenderOptions = {}): string {
   return DOMPurify.sanitize(md.render(source, { ...options }), {
-    ADD_ATTR: ['data-note-id', 'data-attachment-id', 'data-board-id', 'data-task-line'],
+    ADD_ATTR: ['data-note-id', 'data-attachment-id', 'data-board-id', 'data-task-line', 'data-app-link'],
   });
 }

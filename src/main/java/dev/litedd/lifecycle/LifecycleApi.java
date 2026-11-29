@@ -29,8 +29,10 @@ public final class LifecycleApi implements ApiRoutes {
     /** ADR-0045: evento del canal con la nota pedida desde fuera. */
     static final String OPEN_EVENT = "open";
 
-    /** ADR-0036: solo enlaces web o de correo, sin espacios ni caracteres de control. */
-    private static final Pattern LINK = Pattern.compile("(?i)(https?|mailto):[^\\s\\p{Cntrl}]+");
+    /**
+     * ADR-0036, ADR-0054: solo enlaces web, de correo o de Cajón de sastre, sin espacios ni caracteres de control.
+     */
+    private static final Pattern LINK = Pattern.compile("(?i)((https?|mailto):[^\\s\\p{Cntrl}]+|cajonsastre://[^\\s\\p{Cntrl}]*)");
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -140,12 +142,12 @@ public final class LifecycleApi implements ApiRoutes {
         routes.post("/api/open-link", ctx -> {
             String url = ctx.bodyAsClass(LinkRequest.class).url();
             if (url == null || !LINK.matcher(url).matches()) {
-                throw new ApiError(400, "invalid_link", "Solo se pueden abrir enlaces http, https o mailto");
+                throw new ApiError(400, "invalid_link", "Solo se pueden abrir enlaces http, https, mailto o cajonsastre");
             }
             try {
                 linkOpener.accept(url);
             } catch (RuntimeException e) {
-                throw new ApiError(500, "open_failed", "No se pudo abrir el enlace en el navegador");
+                throw new ApiError(500, "open_failed", "No se pudo abrir el enlace");
             }
             ctx.json(Map.of("opened", true));
         });

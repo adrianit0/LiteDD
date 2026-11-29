@@ -489,6 +489,27 @@ describe('App', () => {
     expect(useTabs.getState().tabs.map((t) => t.noteId)).toEqual(['origen', 'destino', 'destino']);
   });
 
+  it('N-101 un enlace cajonsastre:// se abre fuera de LiteDD, con clic y con clic central', async () => {
+    const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null);
+    mocked.openLink.mockResolvedValue({ opened: true });
+    render(<App />);
+    await act(async () => {
+      await useTabs.getState().open('app', {
+        note: { ...created, id: 'app', title: 'App', content: '[PA-7](cajonsastre://jira/ticket/PA-7) y cajonsastre://jira/board/12' },
+      });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('link', { name: 'PA-7' }));
+    });
+    expect(mocked.openLink).toHaveBeenLastCalledWith('cajonsastre://jira/ticket/PA-7');
+    await act(async () => {
+      fireEvent(screen.getByRole('link', { name: 'cajonsastre://jira/board/12' }), new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+    });
+    expect(mocked.openLink).toHaveBeenLastCalledWith('cajonsastre://jira/board/12');
+    expect(windowOpen).not.toHaveBeenCalled();
+    expect(useTabs.getState().tabs.map((t) => t.noteId)).toEqual(['app']);
+  });
+
   it('N-32 un enlace externo se abre en el Chrome habitual, no en la ventana de LiteDD', async () => {
     const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null);
     mocked.openLink.mockResolvedValue({ opened: true });
@@ -510,11 +531,11 @@ describe('App', () => {
     expect(windowOpen).not.toHaveBeenCalled();
     expect(useTabs.getState().tabs.map((t) => t.noteId)).toEqual(['web']);
 
-    mocked.openLink.mockRejectedValue(new ApiError(500, 'open_failed', 'No se pudo abrir el enlace en el navegador', null));
+    mocked.openLink.mockRejectedValue(new ApiError(500, 'open_failed', 'No se pudo abrir el enlace', null));
     await act(async () => {
       fireEvent.click(screen.getByRole('link', { name: 'web' }));
     });
-    const notice = useUi.getState().notices.find((n) => n.text === 'No se pudo abrir el enlace en el navegador');
+    const notice = useUi.getState().notices.find((n) => n.text === 'No se pudo abrir el enlace');
     expect(notice?.kind).toBe('error');
     act(() => useUi.getState().dismiss(notice!.id));
   });

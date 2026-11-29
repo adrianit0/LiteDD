@@ -230,6 +230,37 @@ class LifecycleTest {
         HttpResponse<String> failed = post("/api/open-link", "{\"url\":\"https://example.org/\"}");
         assertThat(failed.statusCode()).isEqualTo(500);
         assertThat(JSON.readTree(failed.body()).get("code").asText()).isEqualTo("open_failed");
+        assertThat(JSON.readTree(failed.body()).get("message").asText()).isEqualTo("No se pudo abrir el enlace");
+    }
+
+    // --- N-101 ---
+
+    @Test
+    void n101_cajonsastre_links_are_opened_with_the_associated_application() throws Exception {
+        assertThat(post("/api/open-link", "{\"url\":\"cajonsastre://jira/ticket/PA-7\"}").statusCode()).isEqualTo(200);
+        assertThat(post("/api/open-link", "{\"url\":\"CajonSastre://gestask/new?ticket=PA-7&title=Cobro\"}").statusCode())
+                .isEqualTo(200);
+        assertThat(openedLinks).containsExactly("cajonsastre://jira/ticket/PA-7",
+                "CajonSastre://gestask/new?ticket=PA-7&title=Cobro");
+        // ADR-0054: el escritorio lo entrega a Cajón de sastre; no pasa por Chrome, como mailto:.
+        assertThat(Desktop.linkCommands("cajonsastre://jira/ticket/PA-7"))
+                .containsExactly(List.of("xdg-open", "cajonsastre://jira/ticket/PA-7"));
+        assertThat(Desktop.linkCommands("mailto:demo@example.org"))
+                .containsExactly(List.of("xdg-open", "mailto:demo@example.org"));
+        assertThat(Desktop.linkCommands("https://example.org/"))
+                .containsExactly(List.of("google-chrome", "https://example.org/"), List.of("xdg-open", "https://example.org/"));
+    }
+
+    @Test
+    void n101_only_the_cajonsastre_application_scheme_is_accepted() throws Exception {
+        for (String bad : List.of("{\"url\":\"cajonsastre:jira\"}", "{\"url\":\"cajonsastre://jira/a b\"}",
+                "{\"url\":\"cajonsastre://jira/\\tb\"}", "{\"url\":\"otra://jira/ticket/PA-7\"}",
+                "{\"url\":\"vscode://file/etc/hosts\"}")) {
+            HttpResponse<String> r = post("/api/open-link", bad);
+            assertThat(r.statusCode()).as(bad).isEqualTo(400);
+            assertThat(JSON.readTree(r.body()).get("code").asText()).isEqualTo("invalid_link");
+        }
+        assertThat(openedLinks).isEmpty();
     }
 
     @Test

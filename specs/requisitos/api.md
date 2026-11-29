@@ -67,7 +67,7 @@ La interfaz habla con el servidor solo a través de esta API JSON, bajo `/api`.
 | POST | /api/data/import | Subir ZIP con el modo elegido |
 | POST | /api/data/backup | Crear copia ahora |
 | POST | /api/data/open-folder | Abrir la carpeta de datos (X-10, ADR-0017) |
-| POST | /api/open-link | Abrir un enlace externo `http:`, `https:` o `mailto:` en una pestaña del Chrome habitual (N-32, ADR-0036) |
+| POST | /api/open-link | Abrir un enlace externo `http:` o `https:` en una pestaña del Chrome habitual, o `mailto:` o `cajonsastre://` con la aplicación asociada (N-32, N-101, ADR-0036, ADR-0054). 400 `invalid_link` con otro esquema; 500 `open_failed` si no se pudo abrir |
 | POST | /api/open-note | Abrir en la ventana una nota pedida desde fuera, con `{"noteId"}` o `{"title"}`, y traerla al frente; sin ventana, abre una (N-95, N-96, ADR-0045) |
 | GET | /api/update | Versión, build y commit instalados, y si la actualización está disponible y por qué (R-10, R-14) |
 | POST | /api/update/check | Buscar una versión nueva (R-13) |

@@ -80,6 +80,40 @@ describe('renderMarkdown', () => {
     expect(a.getAttribute('href')).toBe('#');
   });
 
+  it('N-101 los enlaces cajonsastre:// se resuelven antes de sanear, con la dirección en el título', () => {
+    const el = dom('[PA-7](cajonsastre://jira/ticket/PA-7) y <CajonSastre://gestask/new?ticket=PA-7&title=Cobro>');
+    const links = [...el.querySelectorAll('a')];
+    expect(links.map((a) => a.dataset.appLink)).toEqual([
+      'cajonsastre://jira/ticket/PA-7',
+      'CajonSastre://gestask/new?ticket=PA-7&title=Cobro',
+    ]);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#', '#']);
+    expect(links[0].title).toBe('cajonsastre://jira/ticket/PA-7');
+    expect(links[0].className).toBe('app-link');
+    expect(links[0].textContent).toBe('PA-7');
+  });
+
+  it('N-101 ningún otro esquema de aplicación se convierte en enlace', () => {
+    const el = dom('[a](vscode://file/etc/hosts) [b](otra://x) <cajonsastrex://jira>');
+    el.querySelectorAll('a').forEach((a) => {
+      expect(a.dataset.appLink).toBeUndefined();
+      expect(a.getAttribute('href') ?? '').not.toMatch(/:\/\//);
+    });
+  });
+
+  it('N-102 un cajonsastre:// escrito tal cual es un enlace hasta el primer espacio, comilla o <>', () => {
+    const el = dom('Ver cajonsastre://jira/ticket/PA-7 y "cajonsastre://jira/board/12" o (cajonsastre://repos/repo/demo).');
+    const links = [...el.querySelectorAll('a')];
+    expect(links.map((a) => a.dataset.appLink)).toEqual([
+      'cajonsastre://jira/ticket/PA-7',
+      'cajonsastre://jira/board/12',
+      'cajonsastre://repos/repo/demo',
+    ]);
+    expect(links.map((a) => a.textContent)).toEqual(links.map((a) => a.dataset.appLink));
+    // Dentro de código no es enlace.
+    expect(dom('`cajonsastre://jira/ticket/PA-7`').querySelector('a')).toBeNull();
+  });
+
   it('S-15 elimina scripts, manejadores y javascript:', () => {
     const el = dom('<script>alert(1)</script><img src="x" onerror="alert(1)"><a href="javascript:alert(1)">x</a>\n\n[y](javascript:alert(1))');
     expect(el.querySelector('script')).toBeNull();

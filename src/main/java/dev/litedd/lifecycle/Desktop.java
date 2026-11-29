@@ -68,12 +68,11 @@ public final class Desktop {
 
     /**
      * N-32: abre un enlace externo en una pestaña del Chrome habitual del usuario, no en la ventana de LiteDD
-     * (ADR-0036). Si Chrome no está, y para mailto:, xdg-open.
+     * (ADR-0036). Si Chrome no está, y para mailto: y cajonsastre:// (ADR-0054), xdg-open.
      */
     public static void openLink(String url) {
         if (LINUX) {
-            boolean mail = url.regionMatches(true, 0, "mailto:", 0, 7);
-            boolean opened = !mail && start(browserTabCommand(url).toArray(String[]::new)) || start("xdg-open", url);
+            boolean opened = linkCommands(url).stream().anyMatch(command -> start(command.toArray(String[]::new)));
             if (!opened) {
                 throw new IllegalStateException("No se pudo abrir el enlace " + url);
             }
@@ -89,6 +88,16 @@ public final class Desktop {
     /** ADR-0036: sin --app ni --user-data-dir, Chrome entrega la URL al proceso del perfil habitual como pestaña nueva. */
     static List<String> browserTabCommand(String url) {
         return List.of("google-chrome", url);
+    }
+
+    /**
+     * N-32, N-101: los comandos que se prueban en orden en Linux. Los enlaces web van a Chrome y, si no está, a
+     * xdg-open; mailto: y cajonsastre:// van a la aplicación que el escritorio tiene asociada (ADR-0054).
+     */
+    static List<List<String>> linkCommands(String url) {
+        boolean web = url.regionMatches(true, 0, "http:", 0, 5) || url.regionMatches(true, 0, "https:", 0, 6);
+        List<String> desktop = List.of("xdg-open", url);
+        return web ? List.of(browserTabCommand(url), desktop) : List.of(desktop);
     }
 
     /** X-10: abre la carpeta de datos. */
