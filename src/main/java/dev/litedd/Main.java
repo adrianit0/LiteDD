@@ -29,6 +29,9 @@ import dev.litedd.session.SessionApi;
 import dev.litedd.settings.AppSettings;
 import dev.litedd.settings.SettingsApi;
 import dev.litedd.sqlengine.SqlEngine;
+import dev.litedd.sources.FolderPicker;
+import dev.litedd.sources.SourceService;
+import dev.litedd.sources.SourcesApi;
 import dev.litedd.store.DataPaths;
 import dev.litedd.store.Store;
 import dev.litedd.transfer.Backups;
@@ -182,6 +185,7 @@ public final class Main {
                             DataPaths.dataDir(), Desktop::openFolder, clock),
                     new HttpApi(httpRunner, httpCredentials, corporateCa, settings::get),
                     new WorkflowApi(workflowRunner, variableValues, notes),
+                    new SourcesApi(new SourceService(store, clock), notes, FolderPicker.system(), Desktop::reveal),
                     lifecycle,
                     new UpdateApi(Updater.installed(() -> settings.get().updateRepository(), port), exit))).start();
         } catch (RuntimeException e) {

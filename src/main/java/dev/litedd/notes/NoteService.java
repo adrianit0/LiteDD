@@ -97,6 +97,12 @@ public final class NoteService {
 
     /** N-05, N-06: la nota nueva va al final de sus hermanas. */
     public Note create(String parentId, String type, String title) {
+        return createWithContent(parentId, type, title, "");
+    }
+
+    /** F-30: crea la nota con su contenido en una sola transacción, al final de sus hermanas. */
+    public Note createWithContent(String parentId, String type, String title, String content) {
+        String finalContent = content == null ? "" : content;
         if (type == null || !TYPES.contains(type)) {
             throw new ApiError(400, "invalid_type", "Tipo de nota no válido: debe ser «md», «sql», «http», «xml», «board» o «workflow»");
         }
@@ -112,7 +118,7 @@ public final class NoteService {
             }
             String now = now();
             NoteRow row = new NoteRow(UUID.randomUUID().toString(), parentId, m.countChildren(parentId), type,
-                    finalTitle, "", "", false, 1, now, now, null, null, false, null, null, null);
+                    finalTitle, "", finalContent, false, 1, now, now, null, null, false, null, null, null);
             m.insert(row);
             return load(s, row.id());
         });

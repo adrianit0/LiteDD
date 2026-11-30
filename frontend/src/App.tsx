@@ -20,6 +20,7 @@ import { ConstantsDialog } from './components/ConstantsDialog';
 import { ImportantDialog } from './components/ImportantDialog';
 import { CurlImportDialog } from './components/http/CurlImportDialog';
 import { startPresence } from './presence';
+import { useSources } from './stores/sourcesStore';
 
 /** Disposición de tres zonas: barra superior, panel izquierdo y área principal con pestañas, en uno o dos paneles (P-15). */
 export function App() {
@@ -39,6 +40,10 @@ export function App() {
     Promise.all([useTree.getState().load(), useUi.getState().load(), useTabs.getState().restore()]).catch((e: Error) =>
       setLoadError(e.message),
     );
+    // F-14: las fuentes no bloquean las notas; se vuelven a leer cada vez que la ventana recupera el foco.
+    const loadSources = () => void useSources.getState().load().catch(() => {});
+    loadSources();
+    window.addEventListener('focus', loadSources);
     // C-02: el estado de la conexión no bloquea las notas.
     void useConnection.getState().load();
     // H-63: el perfil activo lo guarda el servidor; sin respuesta, se queda en Local.
@@ -128,6 +133,7 @@ export function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('focus', loadSources);
       stopPresence();
     };
   }, []);

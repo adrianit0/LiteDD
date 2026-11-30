@@ -26,6 +26,7 @@ LiteDD nunca modifica la base de datos consultada, aunque la conexión use un us
 | S-14 | Cabecera CSP: `default-src 'self'`; imágenes `'self'` y `data:`. Ningún recurso se carga de internet: todo va empaquetado. |
 | S-15 | El HTML generado desde Markdown se sanea con DOMPurify. Mermaid se configura con `securityLevel: 'strict'`. |
 | S-16 | Sin telemetría ni llamadas a servicios externos, salvo los destinos autorizados (constitución, principio 4). Las notas HTTP solo llaman a 127.0.0.1, localhost o ::1 (H-40, H-41) y, si el usuario lo activa, a los perfiles de preproducción que configure, solo por HTTPS validado contra la CA importada o, si se desmarca «Pedir CA corporativa» en un entorno, contra las CA de confianza de Java (H-62 a H-68, H-71). La búsqueda de actualizaciones solo contacta con GitHub si el usuario ha guardado la URL de su repositorio y pulsa un botón, y no envía ningún dato suyo (R-11, R-12, R-20 a R-22). |
+| S-17 | Las fuentes de solo lectura solo se leen: ninguna ruta de la API escribe, mueve ni borra en ellas, y el servidor no lee nada fuera de las carpetas registradas (F-50, ADR-0056). La carpeta se elige con el selector del sistema; la API nunca recibe una ruta. |
 
 ## Credenciales y registro
 

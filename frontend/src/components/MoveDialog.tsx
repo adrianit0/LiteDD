@@ -2,13 +2,10 @@ import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useTree } from '../stores/treeStore';
 import { ancestorsOf, visibleRows } from '../tree';
 import { moveCandidates, normalize } from '../treeOps';
-import { moveNote } from '../actions';
+import { copySourceFile, moveNote } from '../actions';
 import { childrenOf } from '../tree';
-
-interface Props {
-  noteId: string;
-  onClose: () => void;
-}
+import { acceptsChildren } from '../mapper';
+import type { TreeNode } from '../types';
 
 interface Option {
   id: string | null;
@@ -19,14 +16,51 @@ interface Option {
 const MAX_RESULTS = 200;
 
 /** N-64: selector de destino con búsqueda. La nota pasa a ser la última hija del destino. */
-export function MoveDialog({ noteId, onClose }: Props) {
+export function MoveDialog({ noteId, onClose }: { noteId: string; onClose: () => void }) {
+  const nodes = useTree((s) => s.nodes);
+  const note = nodes.find((n) => n.id === noteId);
+  return (
+    <DestinationDialog
+      heading={`Mover «${note?.title}» a…`}
+      candidates={useMemo(() => moveCandidates(nodes, noteId), [nodes, noteId])}
+      onClose={onClose}
+      onChoose={(parentId) => {
+        const position = (childrenOf(nodes).get(parentId) ?? []).filter((n) => n.id !== noteId).length;
+        void moveNote(noteId, { parentId, position });
+      }}
+    />
+  );
+}
+
+/** F-30: «Crear copia en…» de un fichero de una fuente; la nota nueva va al final del destino. */
+export function CopyDialog({ fileId, title, onClose }: { fileId: string; title: string; onClose: () => void }) {
+  const nodes = useTree((s) => s.nodes);
+  return (
+    <DestinationDialog
+      heading={`Crear copia de «${title}» en…`}
+      candidates={useMemo(() => nodes.filter((n) => acceptsChildren(n)), [nodes])}
+      onClose={onClose}
+      onChoose={(parentId) => void copySourceFile(fileId, parentId)}
+    />
+  );
+}
+
+interface DestinationProps {
+  heading: string;
+  /** Notas que pueden ser destino; la raíz siempre lo es. */
+  candidates: TreeNode[];
+  onChoose: (parentId: string | null) => void;
+  onClose: () => void;
+}
+
+/** N-64, F-30: elegir una madre entre las notas, con búsqueda, o la raíz. */
+function DestinationDialog({ heading, candidates, onChoose, onClose }: DestinationProps) {
   const nodes = useTree((s) => s.nodes);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
-  const note = nodes.find((n) => n.id === noteId);
 
   const options = useMemo<Option[]>(() => {
-    const allowed = new Set(moveCandidates(nodes, noteId).map((n) => n.id));
+    const allowed = new Set(candidates.map((n) => n.id));
     // En el orden del árbol, con todo desplegado.
     const ordered = visibleRows(nodes, new Set()).map((r) => r.node).filter((n) => allowed.has(n.id));
     const q = normalize(query.trim());
@@ -35,13 +69,12 @@ export function MoveDialog({ noteId, onClose }: Props) {
       .slice(0, MAX_RESULTS)
       .map((n) => ({ id: n.id, title: n.title, path: ancestorsOf(nodes, n.id).map((a) => a.title).join(' / ') }));
     return q === '' || normalize('raiz').includes(q) ? [{ id: null, title: 'Raíz', path: '' }, ...matches] : matches;
-  }, [nodes, noteId, query]);
+  }, [nodes, candidates, query]);
 
   const choose = (option: Option | undefined) => {
     if (!option) return;
-    const position = (childrenOf(nodes).get(option.id) ?? []).filter((n) => n.id !== noteId).length;
     onClose();
-    void moveNote(noteId, { parentId: option.id, position });
+    onChoose(option.id);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -57,7 +90,7 @@ export function MoveDialog({ noteId, onClose }: Props) {
   return (
     <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog move-dialog" role="dialog" aria-modal="true" aria-labelledby="move-title" onKeyDown={onKeyDown}>
-        <h2 id="move-title">Mover «{note?.title}» a…</h2>
+        <h2 id="move-title">{heading}</h2>
         <input
           autoFocus
           className="move-search"

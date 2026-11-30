@@ -48,6 +48,11 @@ describe('U-02 tema oscuro', () => {
     ['orange', 'bg'],
     ['orange', 'surface'],
     ['orange', 'selection'],
+    // F-10: fuentes de solo lectura.
+    ['text', 'readonly-bg'],
+    ['text-muted', 'readonly-bg'],
+    ['orange', 'readonly-bg'],
+    ['link', 'readonly-bg'],
     ['cyan', 'bg'],
     ['cyan', 'surface'],
     ['cyan', 'surface-raised'],

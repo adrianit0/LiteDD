@@ -67,7 +67,7 @@ CREATE TABLE variable_value (                -- últimos valores usados por nota
 
 CREATE TABLE tab (
   id       TEXT PRIMARY KEY,
-  note_id  TEXT NOT NULL REFERENCES note(id) ON DELETE CASCADE,
+  note_id  TEXT NOT NULL,                  -- nota o fichero de una fuente (source:<id>:<ruta>); sin clave ajena desde V010 (F-20)
   position INTEGER NOT NULL,
   active   INTEGER NOT NULL DEFAULT 0,
   mode     TEXT NOT NULL CHECK (mode IN ('view','edit')),
@@ -78,6 +78,13 @@ CREATE TABLE java_constant (               -- M-61, V005: solo las constantes co
   name       TEXT PRIMARY KEY,               -- paquete.Clase@CAMPO
   value      TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE source (                     -- F-01, V010: fuentes de solo lectura (ADR-0056); no se exportan (F-03)
+  id         TEXT PRIMARY KEY,
+  path       TEXT NOT NULL UNIQUE,           -- ruta absoluta de la carpeta
+  position   INTEGER NOT NULL,
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE setting (

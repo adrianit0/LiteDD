@@ -32,6 +32,8 @@ vi.mock('./api', async (importOriginal) => {
       setObsolete: vi.fn(),
       setImportant: vi.fn(),
       openLink: vi.fn(),
+      sourceTree: vi.fn(),
+      pickSource: vi.fn(),
     },
   };
 });
@@ -60,6 +62,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   mocked.tree.mockResolvedValue([]);
+  mocked.sourceTree.mockResolvedValue([]);
   mocked.getSettings.mockResolvedValue({});
   mocked.putSettings.mockResolvedValue({});
   mocked.createNote.mockResolvedValue(created);
@@ -139,10 +142,45 @@ describe('App', () => {
       'Nota MyBatis',
       'Nota Pizarra',
       'Nota Workflow',
+      'Añadir fuente…',
     ]);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(mocked.createNote).not.toHaveBeenCalled();
+  });
+
+  it('F-01 «Añadir fuente…» va separado al final de «+ Nuevo», abre el selector del servidor y lee las fuentes', async () => {
+    mocked.pickSource.mockResolvedValue({ id: 's1', path: '/carpeta/docs', name: 'docs' });
+    render(<App />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: '+ Nuevo' }));
+    const item = screen.getByRole('menuitem', { name: 'Añadir fuente…' });
+    expect(item.previousElementSibling?.getAttribute('role')).toBe('separator');
+    mocked.sourceTree.mockClear();
+    await act(async () => fireEvent.click(item));
+    expect(mocked.pickSource).toHaveBeenCalledWith();
+    expect(mocked.sourceTree).toHaveBeenCalled();
+    expect(await screen.findByText('Fuente «docs» añadida')).toBeTruthy();
+  });
+
+  it('F-01 cancelar el selector no cambia nada', async () => {
+    mocked.pickSource.mockResolvedValue(null);
+    render(<App />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: '+ Nuevo' }));
+    mocked.sourceTree.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Añadir fuente…' })));
+    expect(mocked.sourceTree).not.toHaveBeenCalled();
+  });
+
+  it('F-14 las fuentes se leen al arrancar y cada vez que la ventana recupera el foco', async () => {
+    render(<App />);
+    await act(async () => {});
+    expect(mocked.sourceTree).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(mocked.sourceTree).toHaveBeenCalledTimes(2);
   });
 
   it('N-05 N-06 «Nuevo → Nota Markdown» crea en la raíz y abre en edición con el título seleccionado', async () => {

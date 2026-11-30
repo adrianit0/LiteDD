@@ -4,15 +4,45 @@ import { useUi } from '../stores/uiStore';
 import { ancestorsOf } from '../tree';
 import { linkCandidates } from '../markdown/links';
 import { openNote } from '../actions';
-import { TypeIcon } from './TypeIcon';
+import { TypeIcon, type IconType } from './TypeIcon';
+import { useSources } from '../stores/sourcesStore';
+import { sourceFileMatches, sourcePath } from '../sources';
 
-/** N-73: Ctrl+K busca por título; Intro abre la nota. */
+interface Match {
+  id: string;
+  type: IconType;
+  title: string;
+  path: string;
+  /** F-40: fichero de una fuente de solo lectura. */
+  source: boolean;
+}
+
+/** N-73: Ctrl+K busca por título; Intro abre la nota. F-40: también los ficheros de las fuentes, por su nombre. */
 export function QuickSearch() {
   const nodes = useTree((s) => s.nodes);
   // N-96: abierta desde fuera, empieza con el título pedido.
   const [query, setQuery] = useState(() => useUi.getState().quickSearchQuery);
   const [index, setIndex] = useState(0);
-  const matches = useMemo(() => linkCandidates(nodes, query, 30), [nodes, query]);
+  const sources = useSources((s) => s.nodes);
+  const matches = useMemo<Match[]>(
+    () => [
+      ...linkCandidates(nodes, query, 30).map((n) => ({
+        id: n.id,
+        type: n.type,
+        title: n.title,
+        path: ancestorsOf(nodes, n.id).map((a) => a.title).join(' / '),
+        source: false,
+      })),
+      ...sourceFileMatches(sources, query, 20).map((n) => ({
+        id: n.id,
+        type: (n.kind === 'md' ? 'md' : 'file') as IconType,
+        title: n.title,
+        path: sourcePath(sources, n.id),
+        source: true,
+      })),
+    ],
+    [nodes, sources, query],
+  );
   const close = () => useUi.getState().setQuickSearch(false);
 
   const choose = (id: string | undefined, newTab = false) => {
@@ -56,14 +86,14 @@ export function QuickSearch() {
               id={`quick-${i}`}
               role="option"
               aria-selected={i === index}
-              className={i === index ? 'selected' : undefined}
+              className={[i === index ? 'selected' : '', n.source ? 'source-option' : ''].join(' ').trim() || undefined}
               onMouseEnter={() => setIndex(i)}
               onClick={() => choose(n.id)}
             >
               <span>
                 <TypeIcon type={n.type} /> {n.title}
               </span>
-              <span className="muted move-path">{ancestorsOf(nodes, n.id).map((a) => a.title).join(' / ')}</span>
+              <span className="muted move-path">{n.path}</span>
             </li>
           ))}
           {matches.length === 0 && <li className="muted">Ninguna nota coincide.</li>}

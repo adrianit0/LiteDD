@@ -115,6 +115,43 @@ public final class Desktop {
         }
     }
 
+    /**
+     * F-31, ADR-0056: muestra el fichero o la carpeta en el gestor de ficheros, seleccionado. En Linux, la interfaz
+     * D-Bus FileManager1 (Nautilus); si falla, xdg-open de la carpeta que lo contiene. En Windows, explorer /select.
+     */
+    public static void reveal(Path target) {
+        if (LINUX) {
+            if (!runOk(revealCommand(target)) && !start("xdg-open", target.getParent().toString())) {
+                throw new IllegalStateException("No se pudo abrir la carpeta de " + target);
+            }
+            return;
+        }
+        if (!start("explorer.exe", "/select," + target)) {
+            openFolder(target.getParent());
+        }
+    }
+
+    /** F-31: ShowItems con la URI del fichero, que el gestor abre con él seleccionado. */
+    static List<String> revealCommand(Path target) {
+        return List.of("dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+                "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
+                "array:string:" + target.toUri().toASCIIString(), "string:");
+    }
+
+    /** Espera como mucho 5 s a que termine y dice si salió bien. */
+    private static boolean runOk(List<String> command) {
+        try {
+            Process p = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            return p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0;
+        } catch (IOException e) {
+            log.debug("No se pudo ejecutar {}: {}", command.getFirst(), e.getMessage());
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     private static boolean start(String... command) {
         try {
             new ProcessBuilder(command).inheritIO().start();

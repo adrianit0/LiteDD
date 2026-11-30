@@ -172,7 +172,7 @@ litedd/
 │   ├── ESPECIFICACION.md     este documento, como referencia
 │   ├── constitucion.md       principios que no se negocian
 │   ├── requisitos/           seguridad, datos, notas, pestanas, sql, conexion,
-│   │                         transferencia, api, interfaz (.md)
+│   │                         transferencia, api, interfaz, fuentes (.md)
 │   ├── diseno/               arquitectura.md, modelo-datos.md
 │   ├── sprints/              sprint-00.md … sprint-06.md
 │   └── decisiones/           ADR-0001-….md

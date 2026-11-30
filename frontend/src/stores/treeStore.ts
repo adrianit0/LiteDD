@@ -8,6 +8,8 @@ interface TreeState {
   load: () => Promise<void>;
   /** N-05 (raíz, al final) y N-04 (hija, al final). */
   create: (parentId: string | null, type: NoteType) => Promise<Note>;
+  /** Añade al árbol una nota recién creada en el servidor, como la copia de un fichero (F-30). */
+  add: (note: Note) => void;
   /** Refleja en el árbol los cambios de una nota guardada (título y, con el contenido, si está vacía: N-100). */
   applyNote: (note: Pick<Note, 'id' | 'title'> & { description?: string; content?: string }) => void;
 }
@@ -27,9 +29,13 @@ export const useTree = create<TreeState>((set, get) => ({
 
   async create(parentId, type) {
     const note = await api.createNote(parentId, type);
+    get().add(note);
+    return note;
+  },
+
+  add(note) {
     const { content, version: _version, createdAt: _c, updatedAt: _u, ...node } = note;
     set({ nodes: [...get().nodes, { ...node, empty: isEmptyContent(content) }] });
-    return note;
   },
 
   applyNote(note) {

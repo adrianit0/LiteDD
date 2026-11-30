@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { renderMarkdown, type BoardState } from '../markdown/render';
+import { renderMarkdown, type BoardState, type RelativeTarget } from '../markdown/render';
+import { useSources } from '../stores/sourcesStore';
+import { useSourceImages } from '../markdown/sourceImages';
+import { resolveRelative, sourceNodeId } from '../sources';
 import { attachmentIds, noteIds } from '../markdown/links';
 import { useAttachments } from '../markdown/attachments';
 import { useBoards } from '../markdown/boards';
@@ -22,6 +25,9 @@ function openExternal(a: HTMLAnchorElement) {
   });
 }
 
+/** F-22, F-23: extensiones de las imágenes de una fuente. */
+const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
+
 /** N-34: copia el código de un bloque, sin los números de línea. */
 function copyCode(button: Element) {
   const code = button.closest('.code-block')?.querySelector('pre.hljs code')?.textContent ?? '';
@@ -34,10 +40,14 @@ interface Props {
   onOpenNote: (id: string, newTab: boolean) => void;
   /** N-31: se pulsó la casilla de tareas de esa línea del Markdown (desde 0). Sin ella, las casillas no cambian. */
   onToggleTask?: (line: number) => void;
+  /** F-22: fichero de una fuente que se muestra; resuelve sus enlaces e imágenes relativos. */
+  source?: { sourceId: string; path: string };
 }
 
 /** N-11, N-30 a N-35, N-91 a N-93, B-41 a B-43: vista renderizada de una nota Markdown. */
-export function MarkdownView({ content, onOpenNote, onToggleTask }: Props) {
+export function MarkdownView({ content, onOpenNote, onToggleTask, source }: Props) {
+  const sourceNodes = useSources((s) => s.nodes);
+  const sourceUrls = useSourceImages((s) => s.urls);
   const nodes = useTree((s) => s.nodes);
   const urls = useAttachments((s) => s.urls);
   const boards = useBoards((s) => s.boards);
@@ -61,7 +71,7 @@ export function MarkdownView({ content, onOpenNote, onToggleTask }: Props) {
     if (boardKey) useBoards.getState().load(boardKey.split(','));
   }, [boardKey]);
 
-  const html = useMemo(() => {
+  const { html, sourceImages } = useMemo(() => {
     const types = new Map(nodes.map((n) => [n.id, n.type]));
     // B-43: una nota que no está en el árbol no existe o está en la papelera.
     const board = (id: string): BoardState => {
@@ -73,8 +83,28 @@ export function MarkdownView({ content, onOpenNote, onToggleTask }: Props) {
       if (url === null) return { state: 'missing' };
       return url === '' ? { state: 'empty' } : { state: 'ready', url };
     };
-    return renderMarkdown(content, { noteExists: (id) => types.has(id), attachmentUrl: (id) => urls[id], board });
-  }, [content, nodes, urls, boards]);
+    // F-22: las direcciones relativas apuntan a ficheros de la misma fuente.
+    const images: string[] = [];
+    const files = source ? new Set(sourceNodes.filter((n) => n.sourceId === source.sourceId).map((n) => n.id)) : null;
+    const relative = source
+      ? (href: string): RelativeTarget | null => {
+          const path = resolveRelative(source.path, href);
+          if (path === null) return null;
+          const id = sourceNodeId(source.sourceId, path);
+          const exists = files!.has(id);
+          if (exists) images.push(id);
+          return { id, exists, url: sourceUrls[id] };
+        }
+      : undefined;
+    const rendered = renderMarkdown(content, { noteExists: (id) => types.has(id), attachmentUrl: (id) => urls[id], board, relative });
+    return { html: rendered, sourceImages: images };
+  }, [content, nodes, urls, boards, source, sourceNodes, sourceUrls]);
+
+  // F-22: se piden las imágenes relativas que aún no están. La lista incluye los enlaces; solo se piden imágenes.
+  const imagesKey = sourceImages.filter((id) => IMAGE.test(id)).join('\n');
+  useEffect(() => {
+    if (imagesKey) useSourceImages.getState().load(imagesKey.split('\n'));
+  }, [imagesKey]);
 
   // N-30: los diagramas se dibujan después, con Mermaid cargado solo si hace falta.
   useEffect(() => {
@@ -137,7 +167,7 @@ export function MarkdownView({ content, onOpenNote, onToggleTask }: Props) {
   };
 
   if (content.trim() === '') {
-    return <p className="muted view-empty">Nota vacía. Pulsa «Editar» o Ctrl+E para escribir.</p>;
+    return <p className="muted view-empty">{source ? 'Fichero vacío.' : 'Nota vacía. Pulsa «Editar» o Ctrl+E para escribir.'}</p>;
   }
   return (
     <>

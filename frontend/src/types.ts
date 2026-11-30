@@ -1,4 +1,6 @@
-export type NoteType = 'md' | 'sql' | 'http' | 'xml' | 'board' | 'workflow';
+import type { SourceFileKind } from './sources';
+/** 'file': fichero de una fuente que no es Markdown (F-11, ADR-0056); nunca es una nota. */
+export type NoteType = 'md' | 'sql' | 'http' | 'xml' | 'board' | 'workflow' | 'file';
 /** M-24: etiqueta de la sentencia de la que sale una hija generada. */
 export type StatementKind = 'select' | 'insert' | 'update' | 'delete';
 export type Mode = 'view' | 'edit';
@@ -6,6 +8,8 @@ export type Mode = 'view' | 'edit';
 export interface TreeNode {
   id: string;
   parentId: string | null;
+  /** F-20: fichero de una fuente de solo lectura abierto en una pestaña (ADR-0056). */
+  source?: { sourceId: string; path: string; kind: SourceFileKind; size: number };
   position: number;
   type: NoteType;
   title: string;

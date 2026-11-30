@@ -2,6 +2,7 @@ import MarkdownIt, { type StateCore, type Token } from 'markdown-it';
 import hljs from 'highlight.js/lib/common';
 import DOMPurify from 'dompurify';
 import { ATTACHMENT_PREFIX, NOTE_PREFIX } from './links';
+import { isRelative } from '../sources';
 
 /**
  * Markdown GFM a HTML saneado (N-30, S-15). Las direcciones litedd:// se resuelven antes de
@@ -16,6 +17,18 @@ export interface RenderOptions {
   attachmentUrl?: (id: string) => string | undefined;
   /** B-41, B-43: estado de la pizarra que muestra una imagen litedd://note/<id>; sin la opción, aún se carga. */
   board?: (id: string) => BoardState;
+  /**
+   * F-22: en un fichero de una fuente, el nodo al que apunta una dirección relativa; null si sale de la fuente.
+   * Sin la opción, las direcciones relativas se dejan como están.
+   */
+  relative?: (href: string) => RelativeTarget | null;
+}
+
+/** F-22: destino de una dirección relativa dentro de la fuente; url es la imagen ya descargada. */
+export interface RelativeTarget {
+  id: string;
+  exists: boolean;
+  url?: string;
 }
 
 /** B-41, B-43: pizarra cargada, pendiente, vacía o que no se puede mostrar. */
@@ -136,6 +149,16 @@ function resolveLinks(children: Token[], options: RenderOptions) {
         c.attrJoin('class', 'attachment');
       } else if (src.startsWith(NOTE_LINK)) {
         resolveBoard(c, decodeURIComponent(src.slice(NOTE_LINK.length)), options);
+      } else if (options.relative && isRelative(src)) {
+        // F-22: imagen de la misma fuente.
+        const target = options.relative(src);
+        c.attrSet('src', target?.exists ? (target.url ?? '') : '');
+        if (target?.exists) {
+          c.attrSet('data-source-image', target.id);
+        } else {
+          c.attrJoin('class', 'broken');
+          c.attrSet('title', 'La imagen no existe o no está en la fuente');
+        }
       }
       continue;
     }
@@ -149,6 +172,17 @@ function resolveLinks(children: Token[], options: RenderOptions) {
       if (options.noteExists && !options.noteExists(id)) {
         c.attrJoin('class', 'broken');
         c.attrSet('title', 'La nota no existe o está en la papelera');
+      }
+    } else if (options.relative && isRelative(href)) {
+      // F-22: enlace a otro fichero de la misma fuente, que se abre como una nota.
+      const target = options.relative(href);
+      c.attrSet('href', '#');
+      c.attrJoin('class', 'note-link');
+      if (target?.exists) {
+        c.attrSet('data-note-id', target.id);
+      } else {
+        c.attrJoin('class', 'broken');
+        c.attrSet('title', 'El fichero no existe o no está en la fuente');
       }
     } else if (APP_LINK.test(href)) {
       // N-101: DOMPurify no admite el esquema; la dirección queda en data-app-link y en el título emergente.
@@ -184,6 +218,6 @@ function resolveBoard(image: Token, id: string, options: RenderOptions) {
 
 export function renderMarkdown(source: string, options: RenderOptions = {}): string {
   return DOMPurify.sanitize(md.render(source, { ...options }), {
-    ADD_ATTR: ['data-note-id', 'data-attachment-id', 'data-board-id', 'data-task-line', 'data-app-link'],
+    ADD_ATTR: ['data-source-image', 'data-note-id', 'data-attachment-id', 'data-board-id', 'data-task-line', 'data-app-link'],
   });
 }

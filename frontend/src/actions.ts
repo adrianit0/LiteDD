@@ -9,6 +9,8 @@ import { copyText } from './clipboard';
 import { noteUrl } from './markdown/links';
 import type { NoteType } from './types';
 import type { MenuItem } from './components/ContextMenu';
+import { useSources } from './stores/sourcesStore';
+import { parseSourceId, sourceNodeId } from './sources';
 
 function fail(e: unknown, fallback: string) {
   useUi.getState().notify(e instanceof Error ? e.message : fallback, 'error');
@@ -350,5 +352,76 @@ export async function emptyTrash(count: number): Promise<boolean> {
   } catch (e) {
     fail(e, 'No se pudo vaciar la papelera');
     return false;
+  }
+}
+
+/** F-01: abre el selector de carpetas del sistema y, si se elige una, la añade como fuente. */
+export async function addSource(): Promise<void> {
+  try {
+    const source = await api.pickSource();
+    if (!source) return;
+    await useSources.getState().load();
+    useUi.getState().notify(`Fuente «${source.name}» añadida`);
+  } catch (e) {
+    fail(e, 'No se pudo añadir la fuente');
+  }
+}
+
+/** F-14: vuelve a leer del disco el árbol de las fuentes. */
+export async function refreshSources(): Promise<void> {
+  try {
+    await useSources.getState().load();
+  } catch (e) {
+    fail(e, 'No se pudieron leer las fuentes');
+  }
+}
+
+/** F-02: quita la fuente sin tocar la carpeta y cierra las pestañas de sus ficheros. */
+export async function removeSource(sourceId: string): Promise<void> {
+  const root = useSources.getState().nodes.find((n) => n.kind === 'source' && n.sourceId === sourceId);
+  const choice = await ask({
+    title: 'Quitar fuente',
+    body: `¿Quitar la fuente «${root?.title ?? ''}»? La carpeta y sus ficheros no se tocan; solo dejan de verse en LiteDD.`,
+    options: [
+      { value: 'remove', label: 'Quitar fuente', primary: true },
+      { value: 'cancel', label: 'Cancelar' },
+    ],
+    cancelValue: 'cancel',
+  });
+  if (choice !== 'remove') return;
+  try {
+    await api.removeSource(sourceId);
+    const prefix = sourceNodeId(sourceId, '');
+    const tabs = useTabs.getState();
+    for (const noteId of new Set(tabs.tabs.map((t) => t.noteId).filter((id) => id.startsWith(prefix)))) tabs.dropNote(noteId);
+    await useSources.getState().load();
+  } catch (e) {
+    fail(e, 'No se pudo quitar la fuente');
+  }
+}
+
+/** F-31: muestra el fichero o la carpeta en el gestor de ficheros del sistema. */
+export async function revealInFolder(id: string): Promise<void> {
+  const parsed = parseSourceId(id);
+  if (!parsed) return;
+  try {
+    await api.revealSource(parsed.sourceId, parsed.path);
+  } catch (e) {
+    fail(e, 'No se pudo abrir el gestor de ficheros');
+  }
+}
+
+/** F-30: crea una nota Markdown con el contenido del fichero, al final de la madre elegida, y la abre. */
+export async function copySourceFile(id: string, parentId: string | null): Promise<void> {
+  const parsed = parseSourceId(id);
+  if (!parsed) return;
+  try {
+    const note = await api.copySource(parsed.sourceId, parsed.path, parentId);
+    useTree.getState().add(note);
+    if (parentId) useUi.getState().expand(parentId);
+    await useTabs.getState().open(note.id, { newTab: true, note });
+    useUi.getState().notify(`Copia creada: «${note.title}»`);
+  } catch (e) {
+    fail(e, 'No se pudo crear la copia');
   }
 }

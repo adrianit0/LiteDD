@@ -15,8 +15,8 @@ import { imageDrop, noteLinkCompletion, startNoteLink } from './noteExtensions';
 import type { TreeNode } from '../types';
 import type { NoteType } from '../types';
 
-/** La pizarra (B-03) y el workflow (W-10) no usan este editor. */
-type EditorType = Exclude<NoteType, 'board' | 'workflow'> | 'plain';
+/** La pizarra (B-03), el workflow (W-10) y los ficheros de las fuentes (F-21) no usan este editor. */
+type EditorType = Exclude<NoteType, 'board' | 'workflow' | 'file'> | 'plain';
 
 const PLACEHOLDERS: Record<EditorType, string> = {
   md: 'Escribe en Markdown…',

@@ -22,6 +22,8 @@
   --orange: #ffa657;
   /* W-84: icono de los workflows. */
   --cyan: #56d4dd;
+  /* F-10: fondo naranja suave de las fuentes de solo lectura. */
+  --readonly-bg: #2a2219;
   --accent-text: #0d1117;
 
   /* U-04 */
@@ -3612,4 +3614,90 @@ mark {
 .wf-item {
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+/* F-10 a F-17, ADR-0056: fuentes de solo lectura, con una franja naranja a la izquierda y un fondo naranja suave. */
+.tree-row.source-row {
+  background: var(--readonly-bg);
+  box-shadow: inset 3px 0 0 var(--orange);
+}
+
+.tree-row.source-row:hover {
+  background: var(--surface-raised);
+}
+
+.tree-row.source-row.active {
+  background: var(--selection);
+}
+
+.tree-row.source-row.missing .tree-text,
+.tree-row.source-row.missing .type-icon {
+  opacity: 0.55;
+}
+
+.type-file {
+  color: var(--text-muted);
+}
+
+.type-folder,
+.type-source {
+  color: var(--orange);
+}
+
+.context-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+
+/* F-24: cabecera de un fichero de una fuente. */
+.readonly-badge {
+  flex: none;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--orange);
+  border: 1px solid var(--orange);
+}
+
+.source-pane .note-header {
+  box-shadow: inset 3px 0 0 var(--orange);
+}
+
+/* F-23 */
+.source-text {
+  margin: 0;
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.source-image {
+  max-width: 100%;
+  cursor: zoom-in;
+}
+
+.source-file-info dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+}
+
+.source-file-info dt {
+  color: var(--text-muted);
+}
+
+.source-file-info dd {
+  margin: 0;
+}
+
+/* F-40 */
+.search-hit.source-hit,
+.move-options li.source-option {
+  box-shadow: inset 3px 0 0 var(--orange);
 }

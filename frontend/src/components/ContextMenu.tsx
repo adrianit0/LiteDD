@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export interface MenuItem {
   label: string;
@@ -6,6 +6,8 @@ export interface MenuItem {
   onSelect?: () => void;
   /** Submenú que se despliega a la derecha (ADR-0026). */
   submenu?: MenuItem[];
+  /** Línea de separación antes de la entrada, como la de «Añadir fuente…» (F-01). */
+  separator?: boolean;
 }
 
 interface Props {
@@ -131,20 +133,22 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
             )}
           </div>
         ) : (
-          <button
-            key={item.label}
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            onMouseEnter={() => setOpenSub(null)}
-            onClick={(e) => {
-              e.stopPropagation();
-              select(item);
-            }}
-          >
-            <span>{item.label}</span>
-            {item.shortcut && <span className="muted">{item.shortcut}</span>}
-          </button>
+          <Fragment key={item.label}>
+            {item.separator && <div className="context-separator" role="separator" />}
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onMouseEnter={() => setOpenSub(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                select(item);
+              }}
+            >
+              <span>{item.label}</span>
+              {item.shortcut && <span className="muted">{item.shortcut}</span>}
+            </button>
+          </Fragment>
         ),
       )}
     </div>

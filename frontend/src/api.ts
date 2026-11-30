@@ -3,6 +3,7 @@ import type { MapperAnalysis } from './mapper';
 import type { Analysis, Column, ExecuteResponse, ForeignKey, LookupResult, SchemaTable, Sort } from './sql/types';
 import type { SearchHit } from './search';
 import { BASIC_HEADERS, type Row } from './http/content';
+import { isSourceId, parseSourceId, sourceNodeId, type SourceFile, type SourceNode } from './sources';
 
 /** Error de la API con el cuerpo de A-02. status 0 = sin contacto con el servidor. */
 export class ApiError extends Error {
@@ -97,6 +98,43 @@ async function attachmentDataUrl(id: string): Promise<string> {
     reader.onerror = () => reject(new ApiError(0, 'attachment', 'No se pudo leer la imagen', null));
     reader.readAsDataURL(blob);
   });
+}
+
+/** F-22, F-23: la imagen de una fuente se descarga con el token y se muestra como URL data:, como un adjunto. */
+async function sourceImageDataUrl(sourceId: string, path: string): Promise<string> {
+  const url = `/api/sources/${encodeURIComponent(sourceId)}/raw?path=${encodeURIComponent(path)}`;
+  const res = await fetch(url, { headers: { 'X-LiteDD-Token': sessionToken() } });
+  if (!res.ok) throw new ApiError(res.status, 'source_image', 'No se pudo cargar la imagen', null);
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new ApiError(0, 'source_image', 'No se pudo leer la imagen', null));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** F-20, F-24: un fichero de una fuente como nota de solo lectura: sin versión, etiquetas ni marcas. */
+async function sourceNote(id: string): Promise<Note> {
+  const parsed = parseSourceId(id);
+  if (!parsed) throw new ApiError(404, 'not_found', 'El fichero no existe o no está en la fuente', null);
+  const file = await request<SourceFile>('GET', `/api/sources/${encodeURIComponent(parsed.sourceId)}/file?path=${encodeURIComponent(parsed.path)}`);
+  const slash = file.path.lastIndexOf('/');
+  return {
+    id,
+    parentId: sourceNodeId(file.sourceId, slash < 0 ? '' : file.path.slice(0, slash)),
+    position: 0,
+    type: file.kind === 'md' ? 'md' : 'file',
+    title: file.title,
+    description: '',
+    favorite: false,
+    tags: [],
+    content: file.content ?? '',
+    version: 0,
+    createdAt: file.modifiedAt,
+    updatedAt: file.modifiedAt,
+    source: { sourceId: file.sourceId, path: file.path, kind: file.kind, size: file.size },
+  };
 }
 
 export async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
@@ -505,7 +543,8 @@ export const api = {
   tree: () => request<TreeNode[]>('GET', '/api/tree'),
   createNote: (parentId: string | null, type: NoteType, title?: string) =>
     request<Note>('POST', '/api/notes', { parentId, type, title }),
-  getNote: (id: string) => request<Note>('GET', `/api/notes/${encodeURIComponent(id)}`),
+  /** F-20: un fichero de una fuente se pide a /api/sources y se presenta como nota de solo lectura (ADR-0056). */
+  getNote: (id: string) => (isSourceId(id) ? sourceNote(id) : request<Note>('GET', `/api/notes/${encodeURIComponent(id)}`)),
   saveNote: (id: string, title: string, content: string, baseVersion: number, options?: SaveOptions) =>
     request<Note>(
       'PUT',
@@ -601,6 +640,18 @@ export const api = {
   backupNow: () => request<{ file: string }>('POST', '/api/data/backup'),
   openDataFolder: () => request<{ opened: boolean; path: string }>('POST', '/api/data/open-folder'),
   /** N-32: en una pestaña del Chrome habitual, no en la ventana de LiteDD (ADR-0036). */
+  /** F-01 a F-31, ADR-0056 */
+  sourceTree: () => request<SourceNode[]>('GET', '/api/sources/tree'),
+  /** F-01: null si se cancela el selector. */
+  pickSource: () => request<{ id: string; path: string; name: string } | null>('POST', '/api/sources/pick'),
+  removeSource: (id: string) => request<void>('DELETE', `/api/sources/${encodeURIComponent(id)}`),
+  sourceFile: (sourceId: string, path: string) =>
+    request<SourceFile>('GET', `/api/sources/${encodeURIComponent(sourceId)}/file?path=${encodeURIComponent(path)}`),
+  sourceImageDataUrl,
+  copySource: (sourceId: string, path: string, parentId: string | null) =>
+    request<Note>('POST', `/api/sources/${encodeURIComponent(sourceId)}/copy`, { path, parentId }),
+  revealSource: (sourceId: string, path: string) =>
+    request<void>('POST', `/api/sources/${encodeURIComponent(sourceId)}/reveal`, { path }),
   openLink: (url: string) => request<{ opened: boolean }>('POST', '/api/open-link', { url }),
   updateStatus: () => request<UpdateStatus>('GET', '/api/update'),
   checkUpdate: () => request<UpdateCheck>('POST', '/api/update/check'),

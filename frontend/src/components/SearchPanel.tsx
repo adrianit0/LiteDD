@@ -7,7 +7,9 @@ import { openNote } from '../actions';
 import { importantLabel } from '../important';
 import { TypeIcon } from './TypeIcon';
 import { Marked } from './Marked';
-import type { DateRange } from '../search';
+import { hasFilters, type DateRange } from '../search';
+import { useSources } from '../stores/sourcesStore';
+import { sourceFileMatches, sourcePath } from '../sources';
 import type { NoteType } from '../types';
 
 /** N-70, N-72: cuadro de búsqueda y filtros combinables del panel izquierdo. */
@@ -111,16 +113,42 @@ export function SearchBox() {
   );
 }
 
-/** N-71: lista plana con título, ruta y fragmento resaltado. */
+/** N-71: lista plana con título, ruta y fragmento resaltado. F-40: antes, los ficheros de las fuentes por su nombre. */
 export function SearchResults() {
-  const { results, loading, error } = useSearch();
+  const { results, loading, error, query, filters } = useSearch();
   const nodes = useTree((s) => s.nodes);
+  const sources = useSources((s) => s.nodes);
+  // F-40: sin filtros; con alguno, solo notas.
+  const files = hasFilters(filters) ? [] : sourceFileMatches(sources, query, 50);
 
   if (error) return <p className="error-text search-empty">{error}</p>;
-  if (results.length === 0) return <p className="muted search-empty">{loading ? 'Buscando…' : 'Ninguna nota coincide.'}</p>;
+  if (results.length === 0 && files.length === 0) {
+    return <p className="muted search-empty">{loading ? 'Buscando…' : 'Ninguna nota coincide.'}</p>;
+  }
 
   return (
     <ul className="search-results" aria-label="Resultados de la búsqueda">
+      {files.map((file) => {
+        const path = sourcePath(sources, file.id);
+        return (
+          <li key={file.id}>
+            <button
+              type="button"
+              className="search-hit source-hit"
+              title="Fichero de una fuente de solo lectura"
+              onClick={() => void openNote(file.id)}
+              onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+              onAuxClick={(e) => e.button === 1 && void openNote(file.id, true)}
+            >
+              <span className="search-hit-title">
+                <TypeIcon type={file.kind === 'md' ? 'md' : 'file'} />
+                <span>{file.title}</span>
+              </span>
+              {path && <span className="search-hit-path muted">{path}</span>}
+            </button>
+          </li>
+        );
+      })}
       {results.map((hit) => {
         const path = ancestorsOf(nodes, hit.id).map((n) => n.title).join(' / ');
         // N-98

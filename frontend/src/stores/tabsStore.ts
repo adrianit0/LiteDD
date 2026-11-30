@@ -5,6 +5,7 @@ import { useTree } from './treeStore';
 import { useUi } from './uiStore';
 import { ask } from './dialogStore';
 import { useBoards } from '../markdown/boards';
+import { isSourceId } from '../sources';
 
 /**
  * Pestañas abiertas (P-01 a P-13). Cada pestaña tiene su copia de la nota, su modo, su guardado y su
@@ -564,8 +565,8 @@ export const useTabs = create<TabsState>((set, get) => {
     },
 
     async toggleMode(id) {
-      // M-20: las hijas generadas no tienen modo edición.
-      if (tab(id)?.note?.statementId) return;
+      // M-20: las hijas generadas no tienen modo edición; F-21: los ficheros de las fuentes, tampoco.
+      if (tab(id)?.note?.statementId || isSourceId(tab(id)?.noteId)) return;
       // P-14: «Editar» fija la pestaña.
       get().pin(id);
       // N-12, N-40: al cambiar de modo se guarda.
@@ -629,7 +630,16 @@ export const useTabs = create<TabsState>((set, get) => {
       clearTimeout(timers.get(id));
       // P-14: «Actualizar» fija la pestaña.
       get().pin(id);
-      const note = await api.getNote(t.noteId);
+      let note: Note;
+      try {
+        note = await api.getNote(t.noteId);
+      } catch (e) {
+        // F-25: el fichero de una fuente que ya no existe cierra su pestaña.
+        if (!isSourceId(t.noteId)) throw e;
+        remove(id);
+        useUi.getState().notify(e instanceof Error ? e.message : 'No se pudo leer el fichero', 'error');
+        return;
+      }
       patch(id, { note, title: note.title, description: note.description, content: note.content, status: 'saved', conflict: null });
       useTree.getState().applyNote(note);
       useBoards.getState().remember(note);

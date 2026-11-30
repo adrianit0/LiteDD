@@ -1,6 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useUi, SIDEBAR_MAX, SIDEBAR_MIN } from '../stores/uiStore';
-import { newNoteItems } from '../actions';
+import { addSource, newNoteItems } from '../actions';
+import { useSources } from '../stores/sourcesStore';
+import { isSourceId, sourceAncestors } from '../sources';
 import { ContextMenu } from './ContextMenu';
 import { Tree } from './Tree';
 import { TrashPanel } from './TrashPanel';
@@ -21,6 +23,11 @@ function collapseAll() {
 function revealNote(id: string) {
   const search = useSearch.getState();
   if (searchActive(search)) search.clear();
+  // F-20: un fichero de una fuente despliega sus carpetas.
+  if (isSourceId(id)) {
+    useUi.getState().revealSource(id, sourceAncestors(useSources.getState().nodes, id));
+    return;
+  }
   const ancestors = ancestorsOf(useTree.getState().nodes, id).map((n) => n.id);
   useUi.getState().revealNote(id, ancestors);
 }
@@ -87,7 +94,7 @@ export function Sidebar() {
               ◎
             </button>
           </div>
-          {newMenu && <ContextMenu x={newMenu.x} y={newMenu.y} items={newNoteItems(null)} onClose={() => setNewMenu(null)} />}
+          {newMenu && <ContextMenu x={newMenu.x} y={newMenu.y} items={[...newNoteItems(null), { label: 'Añadir fuente…', separator: true, onSelect: () => void addSource() }]} onClose={() => setNewMenu(null)} />}
           <SearchBox />
           {searching ? <SearchResults /> : <Tree />}
           <div className="sidebar-footer">

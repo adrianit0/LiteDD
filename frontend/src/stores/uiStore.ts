@@ -36,6 +36,9 @@ interface UiState {
   /** H-19: común a todas las notas HTTP. */
   httpBodyHeight: number;
   collapsed: ReadonlySet<string>;
+  /** F-13, ADR-0056: las fuentes y sus carpetas empiezan plegadas; aquí van las desplegadas. */
+  sourcesExpanded: ReadonlySet<string>;
+  toggleSourceExpanded: (id: string) => void;
   notices: Notice[];
   /** N-73 */
   quickSearchOpen: boolean;
@@ -81,6 +84,8 @@ interface UiState {
   collapseAll: (ids: string[]) => void;
   /** N-09: despliega las madres de la nota y pide al árbol que la muestre y le dé el foco. */
   revealNote: (id: string, ancestorIds: string[]) => void;
+  /** F-20: despliega las carpetas de un fichero de una fuente y pide al árbol que lo muestre. */
+  revealSource: (id: string, ancestorIds: string[]) => void;
   /** N-09: última petición de localizar; seq distingue dos peticiones seguidas de la misma nota. */
   reveal: { id: string; seq: number } | null;
   notify: (text: string, kind?: Notice['kind']) => void;
@@ -121,6 +126,7 @@ export const useUi = create<UiState>((set, get) => ({
   splitRatio: SPLIT_DEFAULT,
   httpBodyHeight: HTTP_BODY_DEFAULT,
   collapsed: new Set(),
+  sourcesExpanded: new Set(),
   reveal: null,
   notices: [],
   quickSearchOpen: false,
@@ -156,6 +162,7 @@ export const useUi = create<UiState>((set, get) => ({
       splitRatio: typeof s['ui.splitRatio'] === 'number' ? splitRatio(s['ui.splitRatio']) : SPLIT_DEFAULT,
       httpBodyHeight: typeof s['ui.httpBodyHeight'] === 'number' ? bodyHeight(s['ui.httpBodyHeight']) : HTTP_BODY_DEFAULT,
       collapsed: new Set(Array.isArray(s['ui.collapsed']) ? (s['ui.collapsed'] as string[]) : []),
+      sourcesExpanded: new Set(Array.isArray(s['ui.sourcesExpanded']) ? (s['ui.sourcesExpanded'] as string[]) : []),
       config: s.config && typeof s.config === 'object' ? withDefaults(s.config as Partial<AppConfig>) : DEFAULT_CONFIG,
     });
   },
@@ -200,8 +207,9 @@ export const useUi = create<UiState>((set, get) => ({
 
   collapseAll(ids) {
     const next = new Set(ids);
-    set({ collapsed: next });
-    persist({ 'ui.collapsed': [...next] });
+    // F-13: también pliega las fuentes.
+    set({ collapsed: next, sourcesExpanded: new Set() });
+    persist({ 'ui.collapsed': [...next], 'ui.sourcesExpanded': [] });
   },
 
   revealNote(id, ancestorIds) {
@@ -211,6 +219,24 @@ export const useUi = create<UiState>((set, get) => ({
       for (const a of ancestorIds) next.delete(a);
       set({ collapsed: next });
       persist({ 'ui.collapsed': [...next] });
+    }
+    set({ reveal: { id, seq: (get().reveal?.seq ?? 0) + 1 } });
+  },
+
+  toggleSourceExpanded(id) {
+    const next = new Set(get().sourcesExpanded);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    set({ sourcesExpanded: next });
+    persist({ 'ui.sourcesExpanded': [...next] });
+  },
+
+  revealSource(id, ancestorIds) {
+    const current = get().sourcesExpanded;
+    if (ancestorIds.some((a) => !current.has(a))) {
+      const next = new Set([...current, ...ancestorIds]);
+      set({ sourcesExpanded: next });
+      persist({ 'ui.sourcesExpanded': [...next] });
     }
     set({ reveal: { id, seq: (get().reveal?.seq ?? 0) + 1 } });
   },

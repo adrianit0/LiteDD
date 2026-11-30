@@ -24,6 +24,7 @@ import { imageProblem } from '../markdown/links';
 import { useAttachments } from '../markdown/attachments';
 import { toggleTask } from '../markdown/tasks';
 import { useUi } from '../stores/uiStore';
+import { SourceFilePane } from './SourceFilePane';
 
 export const STATUS_TEXT: Record<SaveStatus, string> = {
   saved: 'Guardado',
@@ -92,6 +93,10 @@ export function NotePane({ tab }: { tab: Tab }) {
         <p className="muted view-empty">Cargando…</p>
       </section>
     );
+  }
+  // F-21, F-24: un fichero de una fuente tiene su propia vista, de solo lectura.
+  if (note.source || note.type === 'file') {
+    return note.source ? <SourceFilePane tab={tab} note={{ ...note, source: note.source }} /> : null;
   }
   const path = ancestorsOf(nodes, note.id).map((n) => n.title);
   const source = generated ? nodes.find((n) => n.id === note.parentId) : undefined;

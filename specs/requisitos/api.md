@@ -69,6 +69,14 @@ La interfaz habla con el servidor solo a través de esta API JSON, bajo `/api`.
 | POST | /api/data/open-folder | Abrir la carpeta de datos (X-10, ADR-0017) |
 | POST | /api/open-link | Abrir un enlace externo `http:` o `https:` en una pestaña del Chrome habitual, o `mailto:` o `cajonsastre://` con la aplicación asociada (N-32, N-101, ADR-0036, ADR-0054). 400 `invalid_link` con otro esquema; 500 `open_failed` si no se pudo abrir |
 | POST | /api/open-note | Abrir en la ventana una nota pedida desde fuera, con `{"noteId"}` o `{"title"}`, y traerla al frente; sin ventana, abre una (N-95, N-96, ADR-0045) |
+| GET | /api/sources | Fuentes de solo lectura: id, ruta, nombre y si la carpeta existe (F-01, ADR-0056) |
+| POST | /api/sources/pick | Abrir el selector de carpetas del sistema y añadir la elegida como fuente; 204 si se cancela, 409 `source_exists` si ya es una fuente, 500 `picker_unavailable` si no hay selector (F-01) |
+| DELETE | /api/sources/{id} | Quitar una fuente sin tocar la carpeta (F-02) |
+| GET | /api/sources/tree | Nodos de todas las fuentes leídos del disco: id, parentId, sourceId, path, kind (`source`, `folder`, `md`, `file`), title y, en la raíz, missing, truncated y location, la ruta absoluta (F-10 a F-17) |
+| GET | /api/sources/{id}/file | Fichero de una fuente con `path`: kind (`md`, `text`, `image`, `binary`), tamaño, fecha y, en `md` y `text`, el texto (F-21, F-23) |
+| GET | /api/sources/{id}/raw | Bytes de un fichero de una fuente con `path`, para las imágenes (F-22, F-23) |
+| POST | /api/sources/{id}/copy | Crear una nota Markdown con el contenido de un `.md` de la fuente: path y parentId (F-30) |
+| POST | /api/sources/{id}/reveal | Mostrar en el gestor de ficheros la carpeta o el fichero indicado por `path`; vacío, la fuente (F-31) |
 | GET | /api/update | Versión, build y commit instalados, y si la actualización está disponible y por qué (R-10, R-14) |
 | POST | /api/update/check | Buscar una versión nueva (R-13) |
 | POST | /api/update/apply | Descargar y verificar el build indicado y reiniciar (R-32, R-42, R-43) |
@@ -77,7 +85,7 @@ La interfaz habla con el servidor solo a través de esta API JSON, bajo `/api`.
 | POST | /api/presence/bye | Aviso de cierre de ventana |
 | POST | /api/shutdown | Apagado ordenado |
 
-El 409 de `PUT /api/notes/{id}` lleva en `details` la nota guardada (ADR-0007). `GET` y `PUT /api/settings` guardan además el estado de interfaz en la tabla `setting` (ADR-0005). `POST /api/sql/execute` guarda los últimos valores de la nota y `POST /api/sql/analyze` con `noteId` los devuelve en `lastValues` (ADR-0014). `PUT /api/notes/{id}` valida la estructura de un workflow (W-81). `POST /api/workflow/execute` comprueba el flujo, la versión, el perfil y la clave antes de responder la primera línea; esos errores siguen A-02 (ADR-0031). El evento de un nodo terminado lleva `raw`, `values`, `missing` e `iteration`, y cada vuelta de un Bucle tiene su evento `iteration` (W-78, ADR-0032, ADR-0041). `POST /api/update/apply` solo acepta el build de la última búsqueda verificada y responde antes de apagar, cuando la descarga ya está comprobada (ADR-0033).
+El 409 de `PUT /api/notes/{id}` lleva en `details` la nota guardada (ADR-0007). `GET` y `PUT /api/settings` guardan además el estado de interfaz en la tabla `setting` (ADR-0005). `POST /api/sql/execute` guarda los últimos valores de la nota y `POST /api/sql/analyze` con `noteId` los devuelve en `lastValues` (ADR-0014). `PUT /api/notes/{id}` valida la estructura de un workflow (W-81). `POST /api/workflow/execute` comprueba el flujo, la versión, el perfil y la clave antes de responder la primera línea; esos errores siguen A-02 (ADR-0031). El evento de un nodo terminado lleva `raw`, `values`, `missing` e `iteration`, y cada vuelta de un Bucle tiene su evento `iteration` (W-78, ADR-0032, ADR-0041). Las rutas `/api/sources` solo leen dentro de una fuente registrada; una ruta que sale de ella, pasa por un nombre que empieza por punto o es un enlace simbólico responde 404 (F-50). `POST /api/update/apply` solo acepta el build de la última búsqueda verificada y responde antes de apagar, cuando la descarga ya está comprobada (ADR-0033).
 
 Petición y respuesta de `POST /api/sql/execute`:
 

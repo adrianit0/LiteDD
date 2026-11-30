@@ -112,7 +112,8 @@ class MigratorTest {
             try (Statement st = c.createStatement()) {
                 st.execute("DELETE FROM note WHERE id = 's'");
             }
-            assertThat(scalar(c, "SELECT count(*) FROM tab")).isEqualTo("0");
+            // F-20: desde V010 tab no tiene clave ajena (puede guardar ficheros de una fuente); la sesión filtra sus filas.
+            assertThat(scalar(c, "SELECT count(*) FROM tab")).isEqualTo("1");
             assertThat(scalar(c, "SELECT count(*) FROM variable_value")).isEqualTo("0");
             assertThat(backups()).hasSize(1);
         }
