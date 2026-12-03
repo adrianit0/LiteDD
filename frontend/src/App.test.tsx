@@ -289,6 +289,39 @@ describe('App', () => {
     expect(mocked.analyze).toHaveBeenCalledWith('SELECT 1', 'a');
   });
 
+  it('N-104 plegar o desplegar una nota no desplaza el árbol hasta la nota activa', async () => {
+    mocked.tree.mockResolvedValue([
+      { ...created, id: 'a', title: 'Arriba' },
+      { ...created, id: 'd', position: 1, title: 'Abajo' },
+      { ...created, id: 'e', parentId: 'd', title: 'Hija' },
+    ]);
+    mocked.getNote.mockResolvedValue({ ...created, id: 'a', title: 'Arriba', content: 'texto' });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ width: 280, height: 600 }));
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(280);
+    const scrollTo = vi.fn();
+    const original = Element.prototype.scrollTo;
+    Element.prototype.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;
+    onTestFinished(() => {
+      Element.prototype.scrollTo = original;
+    });
+    render(<App />);
+    const top = await screen.findByRole('treeitem', { name: /Arriba/ });
+    await act(async () => {
+      fireEvent.click(top);
+      await new Promise((r) => requestAnimationFrame(r));
+    });
+    const bottom = screen.getByRole('treeitem', { name: /Abajo/ });
+    scrollTo.mockClear();
+    for (const label of ['Plegar', 'Desplegar']) {
+      await act(async () => {
+        fireEvent.click(within(bottom).getByRole('button', { name: label }));
+        await new Promise((r) => requestAnimationFrame(r));
+      });
+    }
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('N-09 «Contraer todo» pliega las notas con hijas y «Localizar nota abierta» despliega sus madres y la enfoca', async () => {
     mocked.tree.mockResolvedValue([
       { ...created, id: 'a', title: 'Raíz' },

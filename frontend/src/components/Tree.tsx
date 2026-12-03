@@ -111,10 +111,14 @@ export function Tree() {
 
   // Lleva el foco del teclado a la fila activa cuando cambia. Solo si el foco ya está en el árbol (o en
   // ningún sitio): un cambio de filas, como el título nuevo tras un guardado, no se lo quita al editor.
+  // N-104: solo cuando cambia la fila activa (o aparece por primera vez); plegar o desplegar otra nota
+  // cambia las filas pero no mueve el desplazamiento hasta la activa.
+  const focused = useRef<string | null>(null);
   useEffect(() => {
-    if (!focusId) return;
+    if (!focusId || focusId === focused.current) return;
     const index = rows.findIndex((r) => r.node.id === focusId);
     if (index < 0) return;
+    focused.current = focusId;
     const active = document.activeElement;
     if (active && active !== document.body && !scroller.current?.contains(active)) return;
     virtualizer.scrollToIndex(index);
