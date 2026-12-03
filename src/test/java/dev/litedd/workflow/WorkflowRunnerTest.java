@@ -328,6 +328,16 @@ class WorkflowRunnerTest {
     }
 
     @Test
+    void w43_w92_exists_does_not_stop_with_stop_on_missing() {
+        List<String> nodes = List.of(condition("c", "Condicion1", "exists($Input1.nada)"), waitNode("a", "Espera1", "0"));
+        List<JsonNode> events = run(workflow(graph("{\"stopOnMissing\":true}", nodes, "start>c", "c:yes>finish", "c:no>a", "a>finish")),
+                Map.of());
+        assertThat(statuses(events)).containsExactly("start:ok", "c:ok", "a:ok", "finish:ok");
+        assertThat(nodeEvent(events, "c").get("branch").asText()).isEqualTo("no");
+        assertThat(nodeEvent(events, "c").has("missing")).isFalse();
+    }
+
+    @Test
     void w93_w94_w78_a_loop_runs_its_body_once_per_element() {
         Note query = sqlNote("Libros", "SELECT col1, col2 FROM t");
         List<JsonNode> events = run(workflow(flow("{}",

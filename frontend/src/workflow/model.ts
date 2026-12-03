@@ -483,7 +483,7 @@ export function assignmentProblem(rows: WfAssignment[], index: number): string |
   return null;
 }
 
-/** W-91: el motivo por el que la condición no es válida, o null. Los mismos mensajes que el servidor. */
+/** W-91: el motivo por el que la condición no es válida, o null. Los mismos mensajes que el servidor (ADR-0057). */
 export function conditionProblem(text: string): string | null {
   if (text.trim() === '') return 'La condición está vacía';
   let pos = 0;
@@ -529,6 +529,24 @@ export function conditionProblem(text: string): string | null {
       const length = referenceLength(text, pos);
       if (length === 0) fail('Tras «$» va el nombre de un nodo');
       pos += length;
+      return;
+    }
+    // ADR-0057: count(…) y length(…) con un valor o una expresión; exists(…) con una referencia sola.
+    const fn = /^(count|length|exists)\s*\(/.exec(text.slice(pos));
+    if (fn) {
+      pos += fn[0].length;
+      skip();
+      if (fn[1] === 'exists') {
+        const needsReference = 'exists lleva una referencia sola, como exists($Conn1.data)';
+        const length = text[pos] === '$' ? referenceLength(text, pos) : 0;
+        if (length === 0) fail(needsReference);
+        pos += length;
+        if (!accept(')')) fail(needsReference);
+        return;
+      }
+      if (text[pos] === ')') fail(`Falta un valor dentro de «${fn[1]}(»`);
+      or();
+      if (!accept(')')) fail('Falta un paréntesis de cierre');
       return;
     }
     if (c === '"') {

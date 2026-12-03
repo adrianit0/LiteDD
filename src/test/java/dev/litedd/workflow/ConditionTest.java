@@ -124,6 +124,52 @@ class ConditionTest {
     }
 
     @Test
+    void w92_count_and_length_count_list_elements_like_the_foreach() {
+        assertThat(is("count($Query1) == 1")).isTrue();
+        assertThat(is("length($Query1) == 1")).isTrue();
+        assertThat(is("count ( $Conn1.data.tags ) == 0")).isTrue();
+        assertThat(is("count($Conn1.data.none) == 0")).isTrue();
+        assertThat(is("count($Conn1.data.nada) == 0")).isTrue();
+        // Otro valor, también un objeto, cuenta 1 (W-93).
+        assertThat(is("count($Conn1.data) == 1")).isTrue();
+        assertThat(is("length($Conn1.data.name) == 1")).isTrue();
+        assertThat(is("count(\"[1,2]\") == 1")).isTrue();
+        assertThat(is("count($Query1) > 0 && !(length($Query1) >= 2)")).isTrue();
+        // Una expresión dentro.
+        assertThat(is("count(1 == 1) == 1")).isTrue();
+        // La referencia que no existe dentro de count sí cuenta (W-43).
+        Condition.Result r = Condition.evaluate(Condition.parse("count($Conn2) == 0"), lookup);
+        assertThat(r.value()).isTrue();
+        assertThat(r.missing()).containsExactly("$Conn2");
+    }
+
+    @Test
+    void w92_exists_is_true_even_with_null_and_its_reference_is_not_missing() {
+        assertThat(is("exists($Conn1.data.none)")).isTrue();
+        assertThat(is("exists($Query1[0].count)")).isTrue();
+        assertThat(is("exists( $Query1[1] )")).isFalse();
+        assertThat(is("!exists($Conn2) && exists($Input1)")).isTrue();
+        assertThat(is("exists($Conn1.data.nada) == false")).isTrue();
+        Condition.Result r = Condition.evaluate(Condition.parse("exists($Conn2) || exists($Conn1.data.nada.x)"), lookup);
+        assertThat(r.value()).isFalse();
+        assertThat(r.missing()).isEmpty();
+    }
+
+    @Test
+    void w91_badly_written_functions_say_why() {
+        Map<String, String> bad = Map.of(
+                "count() == 1", "Falta un valor dentro de «count(»",
+                "count($Query1 == 1", "Falta un paréntesis de cierre",
+                "exists(1)", "exists lleva una referencia sola, como exists($Conn1.data)",
+                "exists($A.b == 1)", "exists lleva una referencia sola, como exists($Conn1.data)",
+                "exists()", "exists lleva una referencia sola, como exists($Conn1.data)",
+                "size($Query1) == 1", "No se esperaba «size($Query1) == 1»: los textos van entre comillas",
+                "count == 1", "No se esperaba «count == 1»: los textos van entre comillas");
+        bad.forEach((condition, message) -> assertThat(Condition.problem(condition)).as(condition).isEqualTo(message));
+        assertThat(Condition.problem("Count($Query1) == 1")).isNotNull();
+    }
+
+    @Test
     void w92_a_reference_value_is_never_read_again_as_a_condition() {
         assertThat(is("$Conn1.data.code == \"a && b\"")).isTrue();
         assertThat(is("$Conn1.data.code")).isTrue();

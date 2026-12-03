@@ -212,7 +212,7 @@ export function NodePanel(props: Props) {
       )}
       {node.kind === 'condition' && (
         // W-90 a W-92
-        <p className="muted wf-note">Sigue por «Sí» si se cumple y por «No» si no. Ejemplo: <code>$Conn1.data.total &gt; 0 &amp;&amp; $Input1.tipo == "A"</code></p>
+        <p className="muted wf-note">Sigue por «Sí» si se cumple y por «No» si no. Ejemplo: <code>$Conn1.data.total &gt; 0 &amp;&amp; $Input1.tipo == "A"</code>. Funciones: <code>count($Query1) == 1</code> (o <code>length</code>) y <code>exists($Conn1.data.id)</code>.</p>
       )}
       {node.kind === 'foreach' && (
         // W-93, W-94

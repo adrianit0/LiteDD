@@ -401,6 +401,22 @@ describe('W-12 a W-19, W-90 a W-99 control del flujo (ADR-0041)', () => {
     for (const [condition, message] of Object.entries(bad)) expect(conditionProblem(condition)).toBe(message);
   });
 
+  it('W-91 las funciones count, length y exists se comprueban con los mismos mensajes que el servidor', () => {
+    for (const ok of ['count($Query1) == 1', 'length ( $Query1 ) >= 2', '!exists($Conn1.data.id) || count(1 == 1) > 0', 'exists( $A[1] )']) {
+      expect(conditionProblem(ok)).toBeNull();
+    }
+    const bad: Record<string, string> = {
+      'count() == 1': 'Falta un valor dentro de «count(»',
+      'count($Query1 == 1': 'Falta un paréntesis de cierre',
+      'exists(1)': 'exists lleva una referencia sola, como exists($Conn1.data)',
+      'exists($A.b == 1)': 'exists lleva una referencia sola, como exists($Conn1.data)',
+      'exists()': 'exists lleva una referencia sola, como exists($Conn1.data)',
+      'size($Query1) == 1': 'No se esperaba «size($Query1) == 1»: los textos van entre comillas',
+      'count == 1': 'No se esperaba «count == 1»: los textos van entre comillas',
+    };
+    for (const [condition, message] of Object.entries(bad)) expect(conditionProblem(condition)).toBe(message);
+  });
+
   it('W-97 el destino es una referencia sola y no se repite', () => {
     expect(isSingleReference('$Http1.data.valor')).toBe(true);
     expect(isSingleReference('$Query1[0]["col 1"]')).toBe(true);

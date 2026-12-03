@@ -12,13 +12,14 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * Condición de un nodo Condición (W-91, W-92, ADR-0041): valores, referencias, comparaciones, `&&`, `||`, `!` y
- * paréntesis. Módulo puro: el valor de cada nodo llega ya como JSON.
+ * Condición de un nodo Condición (W-91, W-92, ADR-0041): valores, referencias, comparaciones, `&&`, `||`, `!`,
+ * paréntesis y las funciones `count`, `length` y `exists` (ADR-0057). Módulo puro: el valor de cada nodo llega ya
+ * como JSON.
  */
 public final class Condition {
 
     /** Una expresión ya analizada. */
-    public sealed interface Expr permits Literal, Reference, Not, And, Or, Compare {
+    public sealed interface Expr permits Literal, Reference, Not, And, Or, Compare, Count, Exists {
     }
 
     record Literal(JsonNode value) implements Expr {
@@ -39,6 +40,14 @@ public final class Condition {
     record Compare(String op, Expr left, Expr right) implements Expr {
     }
 
+    /** `count(…)` o `length(…)`: los elementos de una lista, 0 con null y 1 con otro valor (W-92, ADR-0057). */
+    record Count(Expr operand) implements Expr {
+    }
+
+    /** `exists(…)`: si la referencia existe, aunque valga null; no cuenta como referencia que no existe (W-43). */
+    record Exists(Ref ref) implements Expr {
+    }
+
     /**
      * @param value   si se cumple
      * @param missing referencias que no existían (W-35), tal como se escribieron
@@ -50,6 +59,8 @@ public final class Condition {
     private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?");
     private static final List<String> COMPARISONS = List.of("==", "!=", ">=", "<=", ">", "<");
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
+    private static final Pattern FUNCTION = Pattern.compile("(count|length|exists)\\s*\\(");
+    private static final String EXISTS_NEEDS_REFERENCE = "exists lleva una referencia sola, como exists($Conn1.data)";
 
     private final String text;
     private int pos;
@@ -166,6 +177,11 @@ public final class Condition {
             pos += ref.source().length();
             return new Reference(ref);
         }
+        var function = FUNCTION.matcher(text).region(pos, text.length());
+        if (function.lookingAt()) {
+            pos = function.end();
+            return function.group(1).equals("exists") ? exists() : count(function.group(1));
+        }
         if (c == '"') {
             return new Literal(NODES.textNode(string()));
         }
@@ -184,6 +200,31 @@ public final class Condition {
             }
         }
         throw error(c == ')' ? "Sobra «)»" : "No se esperaba «" + rest() + "»: los textos van entre comillas");
+    }
+
+    private Expr count(String name) {
+        skipSpaces();
+        if (pos < text.length() && text.charAt(pos) == ')') {
+            throw error("Falta un valor dentro de «" + name + "(»");
+        }
+        Expr operand = or();
+        if (!accept(")")) {
+            throw error("Falta un paréntesis de cierre");
+        }
+        return new Count(operand);
+    }
+
+    private Expr exists() {
+        skipSpaces();
+        Ref ref = pos < text.length() && text.charAt(pos) == '$' ? References.refAt(text, pos) : null;
+        if (ref == null) {
+            throw error(EXISTS_NEEDS_REFERENCE);
+        }
+        pos += ref.source().length();
+        if (!accept(")")) {
+            throw error(EXISTS_NEEDS_REFERENCE);
+        }
+        return new Exists(ref);
     }
 
     private String string() {
@@ -249,7 +290,17 @@ public final class Condition {
             case And a -> NODES.booleanNode(truthy(eval(a.left(), nodeValue, missing)) && truthy(eval(a.right(), nodeValue, missing)));
             case Or o -> NODES.booleanNode(truthy(eval(o.left(), nodeValue, missing)) || truthy(eval(o.right(), nodeValue, missing)));
             case Compare c -> NODES.booleanNode(compare(c.op(), eval(c.left(), nodeValue, missing), eval(c.right(), nodeValue, missing)));
+            case Count c -> NODES.numberNode(count(eval(c.operand(), nodeValue, missing)));
+            case Exists x -> NODES.booleanNode(References.lookup(x.ref(), nodeValue).isPresent());
         };
+    }
+
+    /** W-92, W-93: los elementos de una lista, 0 con null y 1 con cualquier otro valor. */
+    static int count(JsonNode v) {
+        if (v == null || v.isNull() || v.isMissingNode()) {
+            return 0;
+        }
+        return v.isArray() ? v.size() : 1;
     }
 
     /** W-92: falso si vale null, false, 0, texto vacío o lista vacía. */
