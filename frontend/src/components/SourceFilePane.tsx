@@ -81,7 +81,7 @@ export function SourceFilePane({ tab, note }: { tab: Tab; note: Note & { source:
         }}
       >
         {kind === 'md' ? (
-          <MarkdownView content={note.content} source={location} onOpenNote={(id, newTab) => void openNote(id, newTab)} />
+          <MarkdownView content={note.content} source={location} markerOrigin={note.id} onOpenNote={(id, newTab) => void openNote(id, newTab)} />
         ) : kind === 'text' ? (
           note.content === '' ? (
             <p className="muted view-empty">Fichero vacío.</p>

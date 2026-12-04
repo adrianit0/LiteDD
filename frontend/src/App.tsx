@@ -7,6 +7,8 @@ import { useUi } from './stores/uiStore';
 import { Sidebar } from './components/Sidebar';
 import { TabsArea } from './components/TabsArea';
 import { DialogHost } from './components/DialogHost';
+import { MarkerDialogsHost } from './components/MarkerDialogs';
+import { useMarkers } from './stores/markersStore';
 import { HttpProfileSelect } from './components/HttpProfileSelect';
 import { ConfirmKeyDialog } from './components/ConfirmKeyDialog';
 import { useConnection } from './stores/connectionStore';
@@ -44,6 +46,8 @@ export function App() {
     const loadSources = () => void useSources.getState().load().catch(() => {});
     loadSources();
     window.addEventListener('focus', loadSources);
+    // K-10: los marcadores, para resaltarlos en su origen.
+    void useMarkers.getState().loadList().catch(() => {});
     // C-02: el estado de la conexión no bloquea las notas.
     void useConnection.getState().load();
     // H-63: el perfil activo lo guarda el servidor; sin respuesta, se queda en Local.
@@ -195,6 +199,7 @@ export function App() {
       {curlImport && <CurlImportDialog parentId={curlImport.parentId} />}
       {importantFor && <ImportantDialog key={importantFor} noteId={importantFor} />}
       <DialogHost />
+      <MarkerDialogsHost />
       <ConfirmKeyDialog />
       {quickSearch && <QuickSearch key={quickSearchQuery} />}
       <div className="notices" aria-live="polite">

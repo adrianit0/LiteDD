@@ -20,6 +20,7 @@ export type FormatAction =
   | 'link'
   | 'noteLink'
   | 'jira'
+  | 'marker'
   | 'image'
   | 'board'
   | 'table'

@@ -3,6 +3,17 @@ import { EditorView } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
 import { boardImage, linkCandidates, noteLink } from '../markdown/links';
 import type { TreeNode } from '../types';
+import { blockInsert } from '../markdown/markers';
+
+/** K-22: un marcador tal como lo ofrece el autocompletado. */
+export interface MarkerCandidate {
+  id: string;
+  label: string;
+  /** Origen, para la columna de detalle. */
+  detail: string;
+  /** Texto en el que se busca: nombre, origen y fragmento. */
+  search: string;
+}
 
 /**
  * N-90: al escribir «[[» aparece un autocompletado de notas que inserta [Título](litedd://note/<id>). B-40: con
@@ -32,8 +43,49 @@ export function noteLinkSource(nodes: () => TreeNode[]) {
   };
 }
 
-export function noteLinkCompletion(nodes: () => TreeNode[]): Extension {
-  return autocompletion({ override: [noteLinkSource(nodes)], icons: false });
+/**
+ * K-22: al escribir «{{» aparece un autocompletado de marcadores, filtrado por lo escrito después, que sustituye el
+ * «{{» y lo escrito por el bloque del marcador, en líneas propias.
+ */
+export function markerSource(markers: () => MarkerCandidate[], matches: (text: string, query: string) => boolean) {
+  return (context: CompletionContext): CompletionResult | null => {
+    const match = context.matchBefore(/\{\{[^}\n]*/);
+    if (!match) return null;
+    const typed = match.text.slice(2);
+    return {
+      from: match.from + 2,
+      filter: false,
+      options: markers()
+        .filter((m) => typed.trim() === '' || matches(m.search, typed))
+        .slice(0, 100)
+        .map((m) => ({
+          label: m.label,
+          detail: m.detail,
+          type: 'text',
+          apply: (view: EditorView, _completion: unknown, _from: number, to: number) => {
+            const insert = blockInsert(view.state.doc.toString(), match.from, to, m.id);
+            view.dispatch({ changes: { from: match.from, to, insert }, selection: { anchor: match.from + insert.length } });
+          },
+        })),
+    };
+  };
+}
+
+export function noteLinkCompletion(
+  nodes: () => TreeNode[],
+  markers?: { list: () => MarkerCandidate[]; matches: (text: string, query: string) => boolean },
+): Extension {
+  const sources = [noteLinkSource(nodes)];
+  if (markers) sources.push(markerSource(markers.list, markers.matches));
+  return autocompletion({ override: sources, icons: false });
+}
+
+/** K-21: inserta el bloque del marcador en la selección, en líneas propias. */
+export function insertMarker(view: EditorView, id: string): void {
+  const { from, to } = view.state.selection.main;
+  const insert = blockInsert(view.state.doc.toString(), from, to, id);
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+  view.focus();
 }
 
 /** Botones «Enlace a nota» y «Pizarra» (B-40) de la barra: escriben «[[» o «![[» y abren el autocompletado. */

@@ -6,6 +6,22 @@ import { BASIC_HEADERS, type Row } from './http/content';
 import { isSourceId, parseSourceId, sourceNodeId, type SourceFile, type SourceNode } from './sources';
 
 /** Error de la API con el cuerpo de A-02. status 0 = sin contacto con el servidor. */
+/** K-05, ADR-0058: originId es el id de la nota o source:<idFuente>:<ruta>. */
+export interface Marker {
+  id: string;
+  originId: string;
+  name: string;
+  fragment: string;
+  prefix: string;
+  suffix: string;
+  createdAt: string;
+}
+
+/** K-32: ok, changed (el origen ya no tiene el fragmento) o missing (el origen ya no existe). */
+export interface MarkerWithStatus extends Marker {
+  status: 'ok' | 'changed' | 'missing';
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -641,6 +657,14 @@ export const api = {
   openDataFolder: () => request<{ opened: boolean; path: string }>('POST', '/api/data/open-folder'),
   /** N-32: en una pestaña del Chrome habitual, no en la ventana de LiteDD (ADR-0036). */
   /** F-01 a F-31, ADR-0056 */
+  /** K-21: marcadores, los más recientes primero. */
+  markers: () => request<Marker[]>('GET', '/api/markers'),
+  /** K-32, K-34: con el estado de su origen. */
+  marker: (id: string) => request<MarkerWithStatus>('GET', `/api/markers/${encodeURIComponent(id)}`),
+  createMarker: (marker: Omit<Marker, 'id' | 'createdAt'>) => request<MarkerWithStatus>('POST', '/api/markers', marker),
+  renameMarker: (id: string, name: string) => request<MarkerWithStatus>('PUT', `/api/markers/${encodeURIComponent(id)}`, { name }),
+  deleteMarker: (id: string) => request<void>('DELETE', `/api/markers/${encodeURIComponent(id)}`),
+  markerUsages: (id: string) => request<{ id: string; title: string }[]>('GET', `/api/markers/${encodeURIComponent(id)}/usages`),
   sourceTree: () => request<SourceNode[]>('GET', '/api/sources/tree'),
   /** F-01: null si se cancela el selector. */
   pickSource: () => request<{ id: string; path: string; name: string } | null>('POST', '/api/sources/pick'),

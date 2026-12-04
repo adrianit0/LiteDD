@@ -6,6 +6,7 @@ import dev.litedd.notes.AttachmentMapper;
 import dev.litedd.notes.NoteMapper;
 import dev.litedd.notes.VariableValueMapper;
 import dev.litedd.session.SessionMapper;
+import dev.litedd.markers.MarkerMapper;
 import dev.litedd.sources.SourceMapper;
 import dev.litedd.transfer.TransferMapper;
 import dev.litedd.settings.SettingMapper;
@@ -188,6 +189,7 @@ public final class Store implements AutoCloseable {
         cfg.addMapper(TransferMapper.class);
         cfg.addMapper(JavaConstantMapper.class);
         cfg.addMapper(SourceMapper.class);
+        cfg.addMapper(MarkerMapper.class);
         return new SqlSessionFactoryBuilder().build(cfg);
     }
 }

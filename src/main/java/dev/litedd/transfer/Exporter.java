@@ -3,6 +3,8 @@ package dev.litedd.transfer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dev.litedd.AppInfo;
+import dev.litedd.markers.MarkerMapper;
+import dev.litedd.markers.MarkerMapper.MarkerRow;
 import dev.litedd.notes.BoardImage;
 import dev.litedd.notes.JavaConstantMapper;
 import dev.litedd.notes.JavaConstantMapper.ConstantRow;
@@ -34,7 +36,7 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Exportación a un ZIP legible (X-01 a X-04, M-50, B-34): manifest.json, una nota por fichero .md, .sql, .http.json,
- * .xml o .png en carpetas que reproducen el árbol, y los adjuntos. No incluye papelera, historial, pestañas,
+ * .xml o .png en carpetas que reproducen el árbol, los adjuntos y los marcadores (K-40). No incluye papelera, historial, pestañas,
  * valores, ajustes ni conexión.
  */
 public final class Exporter {
@@ -57,12 +59,13 @@ public final class Exporter {
     }
 
     public byte[] export() {
-        record Data(List<ExportNote> notes, List<NoteTagRow> tags, List<ExportAttachment> attachments, List<ConstantRow> constants) {
+        record Data(List<ExportNote> notes, List<NoteTagRow> tags, List<ExportAttachment> attachments, List<ConstantRow> constants,
+                    List<MarkerRow> markers) {
         }
         Data data = store.read(s -> {
             TransferMapper m = s.getMapper(TransferMapper.class);
             return new Data(m.selectActiveNotes(), m.selectActiveTags(), m.selectActiveAttachments(),
-                    s.getMapper(JavaConstantMapper.class).selectAll());
+                    s.getMapper(JavaConstantMapper.class).selectAll(), s.getMapper(MarkerMapper.class).selectAll());
         });
 
         Map<String, List<String>> tags = new HashMap<>();
@@ -90,7 +93,11 @@ public final class Exporter {
         }
         Manifest manifest = new Manifest(Manifest.FORMAT_VERSION, AppInfo.VERSION,
                 clock.instant().truncatedTo(ChronoUnit.SECONDS).toString(), manifestNotes, manifestAttachments,
-                data.constants().stream().map(c -> new Manifest.Constant(c.name(), c.value())).toList());
+                data.constants().stream().map(c -> new Manifest.Constant(c.name(), c.value())).toList(),
+                // K-40: los de notas exportadas y los de ficheros de fuentes.
+                data.markers().stream().filter(m -> exported.contains(m.originId()) || m.originId().startsWith("source:"))
+                        .map(m -> new Manifest.Marker(m.id(), m.originId(), m.name(), m.fragment(), m.prefix(), m.suffix(), m.createdAt()))
+                        .toList());
 
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {

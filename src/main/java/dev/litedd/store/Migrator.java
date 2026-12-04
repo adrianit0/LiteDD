@@ -29,7 +29,7 @@ public final class Migrator {
             "db/migration/V004__mybatis_notes.sql", "db/migration/V005__java_constants.sql",
             "db/migration/V006__board_notes.sql", "db/migration/V007__workflow_notes.sql",
             "db/migration/V008__obsolete_notes.sql", "db/migration/V009__important_notes.sql",
-            "db/migration/V010__sources.sql");
+            "db/migration/V010__sources.sql", "db/migration/V011__markers.sql");
 
     static final String BACKUP_SUFFIX = "-premigracion.db";
     private static final int BACKUPS_KEPT = 2;

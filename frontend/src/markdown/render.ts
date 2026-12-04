@@ -3,6 +3,7 @@ import hljs from 'highlight.js/lib/common';
 import DOMPurify from 'dompurify';
 import { ATTACHMENT_PREFIX, NOTE_PREFIX } from './links';
 import { isRelative } from '../sources';
+import { MARKER_LANG, markerIdOf } from './markers';
 
 /**
  * Markdown GFM a HTML saneado (N-30, S-15). Las direcciones litedd:// se resuelven antes de
@@ -22,7 +23,25 @@ export interface RenderOptions {
    * Sin la opción, las direcciones relativas se dejan como están.
    */
   relative?: (href: string) => RelativeTarget | null;
+  /** K-30 a K-33: lo que se sabe de un marcador incluido; sin la opción, aún se carga. */
+  marker?: (id: string) => MarkerView;
+  /** K-30, K-35: se dibuja el fragmento de una caja: sin líneas, sin casillas activas y sin cajas completas dentro. */
+  nested?: boolean;
 }
+
+/** K-30 a K-33: marcador cargado, pendiente o que no existe. origin es la ruta del origen para la cabecera. */
+export type MarkerView =
+  | { state: 'loading' }
+  | { state: 'missing' }
+  | {
+      state: 'ready';
+      name: string;
+      origin: string;
+      status: 'ok' | 'changed' | 'missing';
+      fragment: string;
+      /** F-22: resuelve las direcciones relativas contra el fichero de la fuente de origen. */
+      relative?: (href: string) => RelativeTarget | null;
+    };
 
 /** F-22: destino de una dirección relativa dentro de la fuente; url es la imagen ya descargada. */
 export interface RelativeTarget {
@@ -54,13 +73,13 @@ const md = new MarkdownIt({
  * N-30, N-34: bloque de código resaltado con cabecera (lenguaje y «Copiar») y números de línea en una
  * columna aparte, para que al seleccionar el código no se copien.
  */
-function codeBlock(code: string, lang: string): string {
+function codeBlock(code: string, lang: string, linesAttribute = ''): string {
   const language = lang && hljs.getLanguage(lang) ? lang : null;
   const body = language ? hljs.highlight(code, { language, ignoreIllegals: true }).value : escapeHtml(code);
   const lines = code.replace(/\n$/, '').split('\n').length;
   const numbers = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
   return (
-    '<div class="code-block">' +
+    `<div class="code-block"${linesAttribute}>` +
     `<div class="code-header"><span class="code-lang">${escapeHtml(lang)}</span>` +
     '<button type="button" class="code-copy">Copiar</button></div>' +
     `<div class="code-body"><pre class="code-gutter" aria-hidden="true">${numbers}</pre>` +
@@ -85,15 +104,56 @@ md.linkify.add('cajonsastre:', {
 });
 
 // N-30: los bloques mermaid quedan como texto para dibujarlos después, con carga diferida.
-md.renderer.rules.fence = (tokens, idx) => {
+md.renderer.rules.fence = (tokens, idx, _options, env) => {
   const t = tokens[idx];
   const lang = t.info.trim().split(/\s+/)[0] ?? '';
+  const lines = linesAttr(t, env as RenderOptions | undefined);
   if (lang.toLowerCase() === 'mermaid') {
-    return `<div class="mermaid-block"><pre class="mermaid-source">${escapeHtml(t.content)}</pre></div>\n`;
+    return `<div class="mermaid-block"${lines} data-md-atomic><pre class="mermaid-source">${escapeHtml(t.content)}</pre></div>\n`;
   }
-  return codeBlock(t.content, lang);
+  // K-20, K-30: un bloque «marcador» con la dirección de un marcador es una caja.
+  const markerId = lang.toLowerCase() === MARKER_LANG ? markerIdOf(t.content) : null;
+  if (markerId) return markerBox(markerId, env as RenderOptions | undefined, lines);
+  return codeBlock(t.content, lang, lines);
 };
-md.renderer.rules.code_block = (tokens, idx) => codeBlock(tokens[idx].content, '');
+md.renderer.rules.code_block = (tokens, idx, _options, env) =>
+  codeBlock(tokens[idx].content, '', linesAttr(tokens[idx], env as RenderOptions | undefined));
+
+/** K-02, ADR-0058: líneas del Markdown de un bloque, para traducir una selección; no en el fragmento de una caja. */
+function linesAttr(t: Token, env: RenderOptions | undefined): string {
+  return t.map && !env?.nested ? ` data-md-lines="${t.map[0]}-${t.map[1]}"` : '';
+}
+
+const MARKER_WARNINGS = { changed: 'El texto ya no está igual en el origen', missing: 'El origen ya no existe' };
+
+/**
+ * K-30 a K-35: caja naranja con el fragmento guardado; dentro de otra caja, solo la cabecera. El botón «Ir al origen»
+ * lleva data-marker-go y lo atiende la vista.
+ */
+function markerBox(id: string, env: RenderOptions | undefined, lines: string): string {
+  const view: MarkerView = env?.marker?.(id) ?? { state: 'loading' };
+  const attrs = `data-marker-id="${escapeHtml(id)}"${lines} data-md-atomic`;
+  if (view.state === 'missing') {
+    return (
+      `<div class="marker-embed marker-broken" ${attrs}>` +
+      '<div class="marker-header"><span class="marker-name">El marcador no existe</span></div></div>\n'
+    );
+  }
+  const ready = view.state === 'ready' ? view : null;
+  const header =
+    '<div class="marker-header">' +
+    `<span class="marker-name">${escapeHtml(ready?.name || 'Marcador')}</span>` +
+    (ready?.origin ? `<span class="marker-origin">${escapeHtml(ready.origin)}</span>` : '') +
+    (ready && ready.status !== 'ok' ? `<span class="marker-warning">${MARKER_WARNINGS[ready.status]}</span>` : '') +
+    (ready && ready.status !== 'missing' && !env?.nested
+      ? `<button type="button" class="marker-go" data-marker-go="${escapeHtml(id)}" title="Clic central: en una pestaña nueva">Ir al origen</button>`
+      : '') +
+    '</div>';
+  const stale = ready && ready.status !== 'ok' ? ' marker-stale' : '';
+  if (env?.nested) return `<div class="marker-embed marker-nested${stale}" ${attrs}>${header}</div>\n`;
+  const body = ready ? md.render(ready.fragment, { ...env, nested: true, relative: ready.relative }) : '<p class="muted">Cargando…</p>';
+  return `<div class="marker-embed${stale}" ${attrs}>${header}<div class="marker-body">${body}</div></div>\n`;
+}
 
 const TASK = /^\[([ xX])\] /;
 
@@ -101,6 +161,11 @@ md.core.ruler.push('litedd', (state: StateCore) => {
   const tokens = state.tokens;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
+
+    // K-02, ADR-0058: cada bloque sabe sus líneas del Markdown.
+    if (t.nesting === 1 && t.map && !(state.env as RenderOptions | undefined)?.nested) {
+      t.attrSet('data-md-lines', `${t.map[0]}-${t.map[1]}`);
+    }
 
     // Alineación de tablas con clases en lugar de style.
     if (t.type === 'th_open' || t.type === 'td_open') {
@@ -121,8 +186,10 @@ md.core.ruler.push('litedd', (state: StateCore) => {
         first.content = first.content.slice(match[0].length);
         const label = t.children!.map((c) => (c.type === 'text' || c.type === 'code_inline' ? c.content : '')).join('').trim();
         const checkbox = new state.Token('html_inline', '', 0);
+        // K-30: en el fragmento de una caja, las casillas no se marcan.
+        const nested = (state.env as RenderOptions | undefined)?.nested;
         checkbox.content =
-          `<input type="checkbox" class="task-checkbox" data-task-line="${line}" aria-label="${escapeHtml(label)}"` +
+          `<input type="checkbox" class="task-checkbox"${nested ? ' disabled' : ` data-task-line="${line}"`} aria-label="${escapeHtml(label)}"` +
           `${match[1] === ' ' ? '' : ' checked'}> `;
         t.children!.unshift(checkbox);
         tokens[i - 2].attrJoin('class', 'task-list-item');
@@ -218,6 +285,6 @@ function resolveBoard(image: Token, id: string, options: RenderOptions) {
 
 export function renderMarkdown(source: string, options: RenderOptions = {}): string {
   return DOMPurify.sanitize(md.render(source, { ...options }), {
-    ADD_ATTR: ['data-source-image', 'data-note-id', 'data-attachment-id', 'data-board-id', 'data-task-line', 'data-app-link'],
+    ADD_ATTR: ['data-md-lines', 'data-md-atomic', 'data-marker-id', 'data-marker-go', 'data-source-image', 'data-note-id', 'data-attachment-id', 'data-board-id', 'data-task-line', 'data-app-link'],
   });
 }

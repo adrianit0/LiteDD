@@ -87,6 +87,16 @@ CREATE TABLE source (                     -- F-01, V010: fuentes de solo lectura
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE marker (                     -- K-05, V011: marcadores (ADR-0058); se exportan (K-40)
+  id         TEXT PRIMARY KEY,
+  origin_id  TEXT NOT NULL,                  -- id de la nota o source:<idFuente>:<ruta>; sin clave ajena
+  name       TEXT NOT NULL DEFAULT '',
+  fragment   TEXT NOT NULL,                  -- Markdown marcado
+  prefix     TEXT NOT NULL DEFAULT '',       -- contexto anterior, hasta 64 caracteres
+  suffix     TEXT NOT NULL DEFAULT '',       -- contexto posterior
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE setting (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

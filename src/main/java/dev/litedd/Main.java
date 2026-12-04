@@ -14,6 +14,8 @@ import dev.litedd.lifecycle.InstanceFile;
 import dev.litedd.lifecycle.LifecycleApi;
 import dev.litedd.lifecycle.OpenRequest;
 import dev.litedd.lifecycle.Presence;
+import dev.litedd.markers.MarkerService;
+import dev.litedd.markers.MarkersApi;
 import dev.litedd.mysql.ConnectionApi;
 import dev.litedd.mysql.ConnectionFile;
 import dev.litedd.mysql.MySqlGateway;
@@ -169,6 +171,7 @@ public final class Main {
         HttpRunner httpRunner = new HttpRunner(notes, settings::get, httpCredentials, new HttpCaller(corporateCa));
         WorkflowRunner workflowRunner = new WorkflowRunner(notes, httpRunner,
                 new SqlRunner(sqlEngine, gateway, settings::get, constants::values), sqlEngine, constants::values);
+        SourceService sources = new SourceService(store, clock);
         LifecycleApi lifecycle = new LifecycleApi(presence.value, exit, Desktop::openLink, () -> Desktop.openWindow(url),
                 Desktop::raiseWindow);
         try {
@@ -185,7 +188,8 @@ public final class Main {
                             DataPaths.dataDir(), Desktop::openFolder, clock),
                     new HttpApi(httpRunner, httpCredentials, corporateCa, settings::get),
                     new WorkflowApi(workflowRunner, variableValues, notes),
-                    new SourcesApi(new SourceService(store, clock), notes, FolderPicker.system(), Desktop::reveal),
+                    new SourcesApi(sources, notes, FolderPicker.system(), Desktop::reveal),
+                    new MarkersApi(new MarkerService(store, notes, sources, clock)),
                     lifecycle,
                     new UpdateApi(Updater.installed(() -> settings.get().updateRepository(), port), exit))).start();
         } catch (RuntimeException e) {

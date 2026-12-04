@@ -32,6 +32,11 @@ describe('U-02 tema oscuro', () => {
     ['text', 'surface'],
     ['text', 'surface-raised'],
     ['text', 'selection'],
+    // K-10, K-30: texto marcado y caja de marcador.
+    ['text', 'marker-bg'],
+    ['text', 'readonly-bg'],
+    ['orange', 'readonly-bg'],
+    ['accent-text', 'orange'],
     ['text-muted', 'bg'],
     ['text-muted', 'surface'],
     ['text-muted', 'surface-raised'],

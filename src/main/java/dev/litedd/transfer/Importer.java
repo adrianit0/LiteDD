@@ -2,6 +2,8 @@ package dev.litedd.transfer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.litedd.http.ApiError;
+import dev.litedd.markers.MarkerMapper;
+import dev.litedd.markers.MarkerMapper.MarkerRow;
 import dev.litedd.notes.AttachmentMapper;
 import dev.litedd.notes.AttachmentsApi;
 import dev.litedd.notes.BoardImage;
@@ -63,7 +65,7 @@ public final class Importer {
     private static final DateTimeFormatter ROOT_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final Set<String> TYPES = Set.of("md", "sql", "http", "xml", BoardImage.TYPE, WorkflowContent.TYPE);
     private static final Set<String> STATEMENT_KINDS = Set.of("select", "insert", "update", "delete");
-    private static final Pattern LINK = Pattern.compile("litedd://(note|attachment)/([0-9A-Za-z-]+)");
+    private static final Pattern LINK = Pattern.compile("litedd://(note|attachment|marker)/([0-9A-Za-z-]+)");
 
     private final Store store;
     private final Backups backups;
@@ -92,15 +94,18 @@ public final class Importer {
 
             Map<String, String> noteIds = new HashMap<>();
             Map<String, String> attachmentIds = new HashMap<>();
+            Map<String, String> markerIds = new HashMap<>();
             String rootId = null;
             if (mode == Mode.REPLACE) {
-                wipe(s.getMapper(TransferMapper.class));
+                wipe(s.getMapper(TransferMapper.class), s.getMapper(MarkerMapper.class));
                 s.getMapper(JavaConstantMapper.class).deleteAll();
                 manifest.notes().forEach(n -> noteIds.put(n.id(), n.id()));
                 safeList(manifest.attachments()).forEach(a -> attachmentIds.put(a.id(), a.id()));
+                safeList(manifest.markers()).forEach(k -> markerIds.put(k.id(), k.id()));
             } else {
                 manifest.notes().forEach(n -> noteIds.put(n.id(), UUID.randomUUID().toString()));
                 safeList(manifest.attachments()).forEach(a -> attachmentIds.put(a.id(), UUID.randomUUID().toString()));
+                safeList(manifest.markers()).forEach(k -> markerIds.put(k.id(), UUID.randomUUID().toString()));
                 rootId = UUID.randomUUID().toString();
                 String title = "Importado " + LocalDateTime.now(clock).format(ROOT_STAMP);
                 notes.insert(new NoteRow(rootId, null, notes.countChildren(null), "md", title, "", "", false, 1, now, now, null,
@@ -125,7 +130,7 @@ public final class Importer {
                     String text = board ? BoardImage.encode(entries.get(n.file()))
                             : new String(entries.get(n.file()), StandardCharsets.UTF_8);
                     if (mode == Mode.BRANCH && !board) {
-                        text = relink(text, noteIds, attachmentIds);
+                        text = relink(text, noteIds, attachmentIds, markerIds);
                         if (WorkflowContent.TYPE.equals(n.type())) {
                             text = WorkflowContent.remapNotes(text, noteIds); // W-82
                         }
@@ -152,6 +157,13 @@ public final class Importer {
                 String noteId = a.noteId() == null ? null : noteIds.get(a.noteId());
                 attachments.insert(attachmentIds.get(a.id()), noteId, a.name(), AttachmentsApi.detect(data), data, now);
             }
+            // K-40: el origen que es una nota del archivo pasa a la nota nueva; el de una fuente se queda.
+            MarkerMapper markers = s.getMapper(MarkerMapper.class);
+            for (Manifest.Marker k : safeList(manifest.markers())) {
+                markers.insert(new MarkerRow(markerIds.get(k.id()), noteIds.getOrDefault(k.originId(), k.originId()),
+                        k.name() == null ? "" : k.name().strip(), k.fragment(), k.prefix() == null ? "" : k.prefix(),
+                        k.suffix() == null ? "" : k.suffix(), orNow(k.createdAt(), now)));
+            }
             // M-68: al reemplazar, las constantes del archivo; en una rama, solo las que no tienen valor.
             JavaConstantMapper constants = s.getMapper(JavaConstantMapper.class);
             for (Manifest.Constant c : safeList(manifest.constants())) {
@@ -168,7 +180,7 @@ public final class Importer {
         });
     }
 
-    private static void wipe(TransferMapper m) {
+    private static void wipe(TransferMapper m, MarkerMapper markers) {
         m.deleteVersions();
         m.deleteVariableValues();
         m.deleteTabs();
@@ -176,14 +188,20 @@ public final class Importer {
         m.deleteTags();
         m.deleteAttachments();
         m.deleteNotes();
+        markers.deleteAll();
     }
 
-    /** X-05: enlaces e imágenes apuntan a los identificadores nuevos. */
-    private static String relink(String text, Map<String, String> noteIds, Map<String, String> attachmentIds) {
+    /** X-05, K-40: enlaces, imágenes y marcadores apuntan a los identificadores nuevos. */
+    private static String relink(String text, Map<String, String> noteIds, Map<String, String> attachmentIds,
+                                 Map<String, String> markerIds) {
         Matcher m = LINK.matcher(text);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            Map<String, String> ids = m.group(1).equals("note") ? noteIds : attachmentIds;
+            Map<String, String> ids = switch (m.group(1)) {
+                case "note" -> noteIds;
+                case "marker" -> markerIds;
+                default -> attachmentIds;
+            };
             String replacement = ids.containsKey(m.group(2)) ? "litedd://" + m.group(1) + "/" + ids.get(m.group(2)) : m.group();
             m.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
@@ -296,6 +314,13 @@ public final class Importer {
                 if (!seen.add(p)) {
                     throw new ApiError(400, "invalid_manifest", "El árbol del archivo tiene un ciclo");
                 }
+            }
+        }
+        Set<String> markerIds = new HashSet<>();
+        for (Manifest.Marker k : safeList(manifest.markers())) {
+            if (k.id() == null || k.id().isBlank() || !markerIds.add(k.id()) || k.originId() == null || k.originId().isBlank()
+                    || k.fragment() == null || k.fragment().isBlank()) {
+                throw new ApiError(400, "invalid_manifest", "Un marcador del archivo no es válido: " + k.id());
             }
         }
         for (Manifest.Attachment a : safeList(manifest.attachments())) {

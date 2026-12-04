@@ -32,7 +32,7 @@ Una nota tiene tipo (Markdown, SQL, HTTP, XML MyBatis, pizarra o workflow), tít
 
 | ID | Requisito |
 |---|---|
-| N-20 | Barra de formato sobre el editor: negrita, cursiva, tachado, código en línea, títulos 1 a 3, lista, lista numerada, lista de tareas, cita, bloque de código, enlace, enlace a nota, ticket de Jira (N-103), imagen, pizarra (B-40), tabla y línea horizontal. |
+| N-20 | Barra de formato sobre el editor: negrita, cursiva, tachado, código en línea, títulos 1 a 3, lista, lista numerada, lista de tareas, cita, bloque de código, enlace, enlace a nota, ticket de Jira (N-103), marcador (K-21), imagen, pizarra (B-40), tabla y línea horizontal. |
 | N-21 | Cada botón envuelve la selección o inserta una plantilla en el cursor. Si el formato ya está aplicado, lo quita. |
 | N-22 | Atajos: Ctrl+B negrita, Ctrl+I cursiva. Tabulador sangra listas; Intro continúa la lista. |
 

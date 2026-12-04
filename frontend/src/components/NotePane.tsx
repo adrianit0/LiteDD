@@ -294,7 +294,12 @@ export function NotePane({ tab }: { tab: Tab }) {
             onImage={uploadImage}
           />
         ) : note.type === 'md' ? (
-          <MarkdownView content={content} onOpenNote={(id, newTab) => void openNote(id, newTab)} onToggleTask={toggleTaskAt} />
+          <MarkdownView
+            content={content}
+            markerOrigin={note.id}
+            onOpenNote={(id, newTab) => void openNote(id, newTab)}
+            onToggleTask={toggleTaskAt}
+          />
         ) : note.type === 'xml' ? (
           <MapperView note={note} content={content} />
         ) : (

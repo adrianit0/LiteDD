@@ -11,7 +11,10 @@ import { mapperHighlight, mybatisHighlight } from './mybatis';
 import { insertSnippet, type SnippetKind } from '../sql/snippets';
 import { makeOptional } from '../sql/optional';
 import { schemaCompletion, useSqlSchema } from '../sql/schema';
-import { imageDrop, noteLinkCompletion, startNoteLink } from './noteExtensions';
+import { imageDrop, insertMarker, noteLinkCompletion, startNoteLink, type MarkerCandidate } from './noteExtensions';
+import { pickMarker, useMarkers } from '../stores/markersStore';
+import { markerLabel, originLabel } from '../markerActions';
+import { normalize } from '../treeOps';
 import type { TreeNode } from '../types';
 import type { NoteType } from '../types';
 
@@ -139,6 +142,14 @@ export const makeOptionalCommand: Command = (view) => {
  * Editor de texto plano (N-11): Markdown con barra de formato y atajos (N-20 a N-22), o SQL de MySQL con
  * resaltado de MyBatis (Q-80).
  */
+/** K-22: los marcadores para el autocompletado «{{», los más recientes primero. */
+function markerCandidates(): MarkerCandidate[] {
+  return useMarkers.getState().list.map((m) => {
+    const origin = originLabel(m.originId);
+    return { id: m.id, label: markerLabel(m), detail: origin, search: `${m.name} ${origin} ${m.fragment}` };
+  });
+}
+
 export function NoteEditor({ type, value, onChange, onBlur, onReady, initialScroll = 0, onScroll, linkTargets, onImage }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -152,6 +163,14 @@ export function NoteEditor({ type, value, onChange, onBlur, onReady, initialScro
       if (!v) return;
       if (action === 'noteLink' || action === 'board') {
         startNoteLink(v, action === 'board' ? '![[' : '[[');
+        return;
+      }
+      // K-21: el selector de marcadores inserta el elegido donde estaba el cursor.
+      if (action === 'marker') {
+        void pickMarker().then((m) => {
+          if (m && view.current) insertMarker(view.current, m.id);
+          else view.current?.focus();
+        });
         return;
       }
       v.dispatch(applyFormat(v.state, action));
@@ -183,7 +202,7 @@ export function NoteEditor({ type, value, onChange, onBlur, onReady, initialScro
     if (type === 'md') {
       extensions.push(
         markdown(),
-        noteLinkCompletion(() => callbacks.current.linkTargets?.() ?? []),
+        noteLinkCompletion(() => callbacks.current.linkTargets?.() ?? [], { list: markerCandidates, matches: (text, query) => normalize(text).includes(normalize(query.trim())) }),
         imageDrop((file) => callbacks.current.onImage?.(file) ?? Promise.resolve(null)),
         keymap.of(markdownBindings(format)),
       );

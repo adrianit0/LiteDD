@@ -8,7 +8,8 @@ import java.util.List;
 /** manifest.json del ZIP exportado (X-02). */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Manifest(int formatVersion, String appVersion, String exportedAt, List<Note> notes, List<Attachment> attachments,
-                       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Constant> constants) {
+                       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Constant> constants,
+                       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Marker> markers) {
 
     public static final int FORMAT_VERSION = 1;
 
@@ -30,6 +31,11 @@ public record Manifest(int formatVersion, String appVersion, String exportedAt, 
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Attachment(String id, String noteId, String name, String mime, String file) {
+    }
+
+    /** K-40: marcador; falta en los archivos anteriores a ADR-0058. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Marker(String id, String originId, String name, String fragment, String prefix, String suffix, String createdAt) {
     }
 
     /** M-68: constante Java con valor; falta en los archivos anteriores. */

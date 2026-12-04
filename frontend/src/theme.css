@@ -24,6 +24,8 @@
   --cyan: #56d4dd;
   /* F-10: fondo naranja suave de las fuentes de solo lectura. */
   --readonly-bg: #2a2219;
+  /* K-10: fondo de la zona marcada en su origen. */
+  --marker-bg: #4a3318;
   --accent-text: #0d1117;
 
   /* U-04 */
@@ -3700,4 +3702,140 @@ mark {
 .search-hit.source-hit,
 .move-options li.source-option {
   box-shadow: inset 3px 0 0 var(--orange);
+}
+
+/* K-10, ADR-0058: zona marcada en su origen, con fondo naranja suave y borde naranja. */
+.markdown mark.marker-mark {
+  background: var(--marker-bg);
+  color: inherit;
+  border-bottom: 2px solid var(--orange);
+  border-radius: 2px;
+  padding: 0 1px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.markdown .marker-mark-block {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* K-31: la zona marcada parpadea al llegar desde una caja. */
+.markdown mark.marker-mark.marker-flash,
+.markdown .marker-mark-block.marker-flash {
+  animation: marker-flash 0.4s ease-in-out 4 alternate;
+}
+
+@keyframes marker-flash {
+  from {
+    background: var(--marker-bg);
+  }
+  to {
+    background: var(--orange);
+    color: var(--accent-text);
+  }
+}
+
+/* K-30 a K-35: caja naranja con el fragmento de un marcador. */
+.markdown .marker-embed {
+  margin: 1em 0;
+  border: 1px solid var(--orange);
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: var(--readonly-bg);
+  overflow: hidden;
+}
+
+.marker-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 10px;
+  border-bottom: 1px solid var(--orange);
+  font-size: 12px;
+}
+
+.marker-name {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--orange);
+}
+
+.marker-origin {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.marker-warning {
+  flex: none;
+  color: var(--warning);
+}
+
+.marker-go {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.marker-body {
+  padding: 0 12px;
+}
+
+.markdown .marker-embed.marker-nested {
+  margin: 0.5em 0;
+}
+
+.markdown .marker-embed.marker-nested .marker-header {
+  border-bottom: none;
+}
+
+.markdown .marker-embed.marker-broken {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.marker-broken .marker-header {
+  border-bottom: none;
+}
+
+.marker-broken .marker-name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* K-01: botón «Marcar» junto a la selección. */
+.marker-floating {
+  position: fixed;
+  z-index: 60;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 4px;
+  background: var(--orange);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  cursor: pointer;
+}
+
+/* K-03 */
+.marker-name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.marker-name-field input {
+  width: 100%;
 }

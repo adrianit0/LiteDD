@@ -76,6 +76,12 @@ La interfaz habla con el servidor solo a través de esta API JSON, bajo `/api`.
 | GET | /api/sources/{id}/file | Fichero de una fuente con `path`: kind (`md`, `text`, `image`, `binary`), tamaño, fecha y, en `md` y `text`, el texto (F-21, F-23) |
 | GET | /api/sources/{id}/raw | Bytes de un fichero de una fuente con `path`, para las imágenes (F-22, F-23) |
 | POST | /api/sources/{id}/copy | Crear una nota Markdown con el contenido de un `.md` de la fuente: path y parentId (F-30) |
+| GET | /api/markers | Marcadores: id, originId, name, fragment, prefix, suffix y createdAt, los más recientes primero (K-05, ADR-0058) |
+| POST | /api/markers | Crear un marcador: originId, name, fragment, prefix y suffix; 400 `fragment_not_found` si el origen no incluye el fragmento, 404 si el origen no es una nota Markdown activa ni un `.md` de una fuente (K-05) |
+| GET | /api/markers/{id} | Un marcador con `status`: `ok`, `changed` si el origen ya no incluye el fragmento o `missing` si el origen ya no existe (K-32) |
+| PUT | /api/markers/{id} | Cambiar el nombre: name (K-11) |
+| DELETE | /api/markers/{id} | Quitar un marcador (K-11) |
+| GET | /api/markers/{id}/usages | Notas activas que incluyen el marcador: id y title (K-11) |
 | POST | /api/sources/{id}/reveal | Mostrar en el gestor de ficheros la carpeta o el fichero indicado por `path`; vacío, la fuente (F-31) |
 | GET | /api/update | Versión, build y commit instalados, y si la actualización está disponible y por qué (R-10, R-14) |
 | POST | /api/update/check | Buscar una versión nueva (R-13) |
