@@ -107,13 +107,13 @@ describe('U-12 selector de perfil de las notas HTTP', () => {
   });
 });
 
-describe('U-14 logotipo', () => {
-  it('U-14 la barra superior muestra el logotipo en lugar del nombre', async () => {
+describe('U-14 nombre en la barra', () => {
+  it('U-14 la barra superior muestra «LiteDD» como texto, sin logotipo', async () => {
     render(<App />);
     await act(async () => {});
     const banner = within(screen.getByRole('banner'));
-    expect(banner.getByRole('img', { name: 'LiteDD' }).getAttribute('src')).toBe('/litedd-logo.svg');
-    expect(banner.queryByText('LiteDD')).toBeNull();
+    expect(banner.getByText('LiteDD')).toBeTruthy();
+    expect(banner.queryByRole('img')).toBeNull();
   });
 });
 

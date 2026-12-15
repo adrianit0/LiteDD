@@ -1,6 +1,6 @@
 # ADR-0034: Logotipo en la barra superior y favicon
 
-- Estado: aceptada (2026-11-02)
+- Estado: aceptada (2026-11-02); ADR-0059 sustituye el logotipo de la barra por el texto «LiteDD»
 - Requisitos: U-14
 - Modifica: esquema de la ventana de `requisitos/interfaz.md`, que muestra el logotipo en lugar del nombre
 

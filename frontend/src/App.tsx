@@ -146,7 +146,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         {/* U-14 */}
-        <img className="brand" src="/litedd-logo.svg" alt="LiteDD" />
+        <span className="brand">LiteDD</span>
         <div className="topbar-end">
           <HttpProfileSelect />
           <button type="button" className="icon-button" aria-label="Ajustes" title="Ajustes" onClick={() => useUi.getState().setSettingsOpen(true)}>

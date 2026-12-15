@@ -114,9 +114,8 @@ input {
 
 /* U-14 */
 .brand {
-  display: block;
   flex: none;
-  height: 40px;
+  font-weight: 600;
 }
 
 .workspace {
